@@ -1,3 +1,2 @@
-# Touch Road Rentals preview build - sample listings only.
 User-agent: *
 Allow: /
