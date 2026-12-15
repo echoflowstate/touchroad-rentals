@@ -1,12 +1,16 @@
 import {
   ACTIVE_STRENGTH,
+  AREA_REST,
   IDLE_AFTER,
   IDLE_STRENGTH,
   REST,
   STILL_STRENGTH,
+  SWEEP_S,
   createBeamModel,
   driftPoint,
   getBeam,
+  restPoint,
+  sweepPoint,
   smoothDamp,
   startBeam,
   subscribeBeam,
@@ -121,6 +125,82 @@ describe('the beam model', () => {
     expect(m.state.x).toBe(400)
     expect(m.state.y).toBe(500)
     expect(m.state.strength).toBe(STILL_STRENGTH)
+  })
+
+  it('on phones rests and drifts inside the ROAD band, and keeps there through a viewport change', () => {
+    const band = { x: 0, y: 220, width: 390, height: 160 }
+    const rest = restPoint(390, 664, band)
+    expect(rest).toEqual({ x: 390 * AREA_REST.x, y: 220 + 160 * AREA_REST.y })
+    const m = createBeamModel(390, 664, false, 0, band)
+    expect(m.state.x).toBeCloseTo(rest.x)
+    expect(m.state.y).toBeCloseTo(rest.y)
+    expect(driftPoint(0, 390, 664, band)).toEqual(rest)
+    for (let t = 0; t < 60; t += 0.5) {
+      const p = driftPoint(t, 390, 664, band)
+      expect(p.x).toBeGreaterThan(0)
+      expect(p.x).toBeLessThan(390)
+      expect(p.y).toBeGreaterThan(220)
+      expect(p.y).toBeLessThan(380)
+    }
+    for (let t = 0; t < 40; t += 1 / 30) {
+      m.step(t)
+      expect(m.state.y).toBeGreaterThan(220)
+      expect(m.state.y).toBeLessThan(380)
+    }
+    // The address bar comes and goes: an untouched light goes back to its rest in the band.
+    const still = createBeamModel(390, 664, false, 0, band)
+    still.resize(390, 740)
+    expect(still.state.y).toBeCloseTo(rest.y)
+    // Without the band (md and up) it rests where it always has.
+    still.setArea(null)
+    expect(still.state.x).toBeCloseTo(390 * REST.x)
+    expect(still.state.y).toBeCloseTo(740 * REST.y)
+  })
+
+  it('sweeps once across the band and back, then settles into the drift; never under reduced motion or after a touch', () => {
+    const band = { x: 0, y: 220, width: 390, height: 160 }
+    const rest = restPoint(390, 664, band)
+    expect(sweepPoint(0, band)).toEqual(rest)
+    expect(sweepPoint(1, band).x).toBeCloseTo(rest.x)
+    expect(sweepPoint(1, band).y).toBeCloseTo(rest.y)
+    let left = Infinity
+    let right = -Infinity
+    for (let k = 0; k <= 1; k += 0.01) {
+      const p = sweepPoint(k, band)
+      left = Math.min(left, p.x)
+      right = Math.max(right, p.x)
+      expect(p.y).toBeGreaterThan(220)
+      expect(p.y).toBeLessThan(380)
+    }
+    expect(left).toBeLessThan(390 * 0.15)
+    expect(right).toBeGreaterThan(390 * 0.85)
+
+    const m = createBeamModel(390, 664, false, 0, band)
+    expect(m.sweep(1)).toBe(true)
+    let seenLeft = Infinity
+    let seenRight = -Infinity
+    for (let t = 1; t <= 1 + SWEEP_S; t += 1 / 60) {
+      m.step(t)
+      seenLeft = Math.min(seenLeft, m.state.x)
+      seenRight = Math.max(seenRight, m.state.x)
+      expect(m.idle).toBe(false)
+    }
+    expect(seenLeft).toBeLessThan(390 * 0.3)
+    expect(seenRight).toBeGreaterThan(390 * 0.7)
+    // Back from the sweep it goes straight into the idle drift (inside the band) and dims.
+    for (let t = 1 + SWEEP_S; t < 1 + SWEEP_S + 6; t += 1 / 60) {
+      m.step(t)
+      expect(m.idle).toBe(true)
+      expect(m.state.y).toBeGreaterThan(220)
+      expect(m.state.y).toBeLessThan(380)
+    }
+    expect(m.state.strength).toBeLessThan(IDLE_STRENGTH + 0.05)
+
+    expect(createBeamModel(390, 664, true, 0, band).sweep(1)).toBe(false)
+    expect(createBeamModel(1440, 900, false, 0).sweep(1)).toBe(false)
+    const touched = createBeamModel(390, 664, false, 0, band)
+    touched.point(100, 300, 0.5, true)
+    expect(touched.sweep(1)).toBe(false)
   })
 
   it('keeps the resting point on screen when the viewport changes', () => {
