@@ -73,11 +73,29 @@ export interface Framing {
   vanish: number
 }
 
+/** Phones: the road is seen through a band between the words and the trip sign (the windshield). */
+const BAND_HFOV = 70
+const BAND_VANISH = 0.5
+/** Phones: the last glow breathes, slowly and a little (period s, depth). Wide screens keep it still. */
+const BREATH_S = 11
+const BREATH = 0.07
+
 /**
  * Framing by aspect. Wide screens: the road breathes on the right (the
  * headline sits left). Tall screens: the road runs up the middle.
+ * With `horizon` (phones: a quarter of the way down the ROAD band, as a
+ * fraction of the canvas height) the view widens so the near lane fills the
+ * band, and the horizon sits where it is asked to.
  */
-export function framingFor(aspect: number): Framing {
+export function framingFor(aspect: number, horizon: number | null = null): Framing {
+  if (horizon !== null) {
+    const hFov = BAND_HFOV * (Math.PI / 180)
+    return {
+      vFov: (2 * Math.atan(Math.tan(hFov / 2) / aspect) * 180) / Math.PI,
+      horizon: Math.min(0.9, Math.max(0.1, horizon)),
+      vanish: BAND_VANISH,
+    }
+  }
   const t = smooth(0.6, 1.6, aspect)
   const hFov = (46 + 18 * t) * (Math.PI / 180)
   return {
@@ -104,10 +122,16 @@ export interface Frame {
   height: number
   /** Road travelled, metres. */
   offset: number
+  /** Seconds, for the slow life of the sky (phones). */
+  time?: number
 }
 
 export interface World {
   setSize(width: number, height: number, pixelRatio: number): void
+  /** Phones: the horizon as a fraction of the canvas height (null: frame by aspect). */
+  setHorizon(horizon: number | null): void
+  /** The framing in use. */
+  framing(): Framing
   setDetail(detail: number): void
   update(frame: Frame): void
   render(renderer: WebGLRenderer): void
@@ -137,6 +161,7 @@ export function createWorld(): World {
     uBeamCap: { value: POOL },
     uBeamColor: { value: new Vector3(1.0, 0.92, 0.8) },
     uGlowDir: { value: GLOW.clone() },
+    uGlow: { value: 1 },
     uCam: { value: camera.position },
     uRes: { value: new Vector2(1, 1) },
     uCycle: { value: CYCLE },
@@ -195,9 +220,12 @@ export function createWorld(): World {
   const right = new Vector3()
   const up = new Vector3(0, 1, 0)
   let aspect = 1
+  let horizonAt: number | null = null
+  let framed: Framing = framingFor(aspect)
 
   const frameCamera = () => {
-    const f = framingFor(aspect)
+    const f = framingFor(aspect, horizonAt)
+    framed = f
     camera.fov = f.vFov
     camera.aspect = aspect
     camera.updateProjectionMatrix()
@@ -215,11 +243,20 @@ export function createWorld(): World {
       ;(shared.uRes.value as Vector2).set(width * pixelRatio, height * pixelRatio)
       glintMat.uniforms.uPR.value = pixelRatio
     },
+    setHorizon(horizon) {
+      if (horizon === horizonAt) return
+      horizonAt = horizon
+      frameCamera()
+    },
+    framing() {
+      return framed
+    },
     setDetail(detail) {
       groundMat.uniforms.uDetail.value = detail
     },
     update(f) {
       shared.uOffset.value = f.offset
+      shared.uGlow.value = horizonAt === null ? 1 : 1 + BREATH * Math.sin((2 * Math.PI * (f.time ?? 0)) / BREATH_S)
       // Where the beam meets the road: a ray from the eye through the pointer.
       const nx = ((f.beamX - f.left) / Math.max(1, f.width)) * 2 - 1
       const ny = 1 - ((f.beamY - f.top) / Math.max(1, f.height)) * 2

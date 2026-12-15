@@ -1,0 +1,5 @@
+{
+  "road": { "width": 1600, "height": 1000, "sizes": [1600, 800], "horizon": 0.4 },
+  "road-p": { "width": 720, "height": 1280, "sizes": [720], "horizon": 0.37 },
+  "road-m": { "width": 720, "height": 1280, "sizes": [720], "horizon": 0.27, "band": true, "beam": [0.56, 0.39] }
+}

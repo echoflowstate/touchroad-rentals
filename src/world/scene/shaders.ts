@@ -24,6 +24,7 @@ uniform float uSpill;
 uniform float uBeamCap;
 uniform vec3 uBeamColor;
 uniform vec3 uGlowDir;
+uniform float uGlow;
 
 float hash12(vec2 p) {
   p = mod(p, 4096.0);
@@ -93,8 +94,8 @@ vec3 skyColor(vec3 dir) {
   float core = pow(facing, 60.0);
   // A pale warm wash above the glow, the orange band, and its hot foot.
   col += vec3(0.030, 0.022, 0.016) * exp(-h * 7.0) * wide;
-  col += vec3(0.42, 0.115, 0.022) * exp(-h * 26.0) * (0.025 + 0.975 * lobe);
-  col += vec3(0.95, 0.36, 0.085) * exp(-h * 80.0) * (0.1 * lobe + 0.9 * core);
+  col += vec3(0.42, 0.115, 0.022) * exp(-h * 26.0) * (0.025 + 0.975 * lobe) * uGlow;
+  col += vec3(0.95, 0.36, 0.085) * exp(-h * 80.0) * (0.1 * lobe + 0.9 * core) * uGlow;
   if (e < 0.0) {
     float g = smoothstep(0.0, -0.08, e);
     col = mix(col, vec3(0.008, 0.010, 0.015) + vec3(0.012, 0.005, 0.001) * lobe, g);
