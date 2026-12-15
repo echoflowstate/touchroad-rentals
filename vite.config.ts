@@ -30,7 +30,8 @@ function preloadDisplayFont(): Plugin {
 
 export default defineConfig({
   plugins: [react(), preloadDisplayFont()],
-  build: { target: 'es2020', assetsInlineLimit: 0 },
+  // The lazy 3D chunk (stage) is about 545 kB raw, 140 kB gzipped; its own budget is 250 kB gzipped.
+  build: { target: 'es2020', assetsInlineLimit: 0, chunkSizeWarningLimit: 600 },
   test: {
     globals: true,
     environment: 'jsdom',

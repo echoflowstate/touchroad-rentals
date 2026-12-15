@@ -295,6 +295,11 @@ void main() {
       float pin = exp(-dot(off / rad, off / rad)) * (0.0011 * 0.0011) / (rad.x * rad.y);
       glint = pin * pow(fract(id.y * 7.13 + id.z * 3.7), 3.0) * body * stoneK;
     }
+  } else if (stoneK > 0.02) {
+    // The cheapest step keeps a grain: one noise tap at stone scale instead of the cells.
+    float g = vnoise(rs * STONE);
+    stone = mix(0.36, smoothstep(0.2, 0.8, g) * 0.75, stoneK);
+    stoneId = hash12(floor(rs * STONE * 0.5));
   }
   float fines = fbm3(rs * 230.0, foot * 230.0);
   float blotch = fbm3(rs * vec2(0.9, 0.35) + 3.0, foot * 0.9);
@@ -362,7 +367,7 @@ void main() {
   vec3 sand = vec3(0.50, 0.47, 0.42);
   if (cov > 0.0) {
     vec2 q = windSpace(rs);
-    float rippleK = (1.0 - smoothstep(0.25, 0.7, foot / 0.085)) * step(0.5, uDetail);
+    float rippleK = 1.0 - smoothstep(0.25, 0.7, foot / 0.085);
     float warp = vnoise(q * vec2(1.5, 4.0)) * 5.0 + vnoise(q * vec2(0.4, 1.2) + 4.0) * 7.0;
     rip = cos(q.x / 0.085 * 6.2832 + warp) * rippleK * smoothstep(0.45, 0.95, cov);
     // Thin sand lies in the gaps between stones first, and thins out grain by grain.

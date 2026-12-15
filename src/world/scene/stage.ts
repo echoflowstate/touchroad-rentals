@@ -53,6 +53,8 @@ interface Core {
   canvas: HTMLCanvasElement
   world: World
   lost: boolean
+  /** Shaders compiled (in parallel where the browser can), so the first frame never blocks a tap. */
+  ready: Promise<void>
 }
 
 interface Lease {
@@ -103,7 +105,8 @@ function getCore(): Core {
   const renderer = makeRenderer(canvas)
   const world = createWorld()
   world.buildEnv(renderer)
-  core = { renderer, canvas, world, lost: false }
+  const ready = world.compile(renderer).catch(() => undefined)
+  core = { renderer, canvas, world, lost: false, ready }
   return core
 }
 
@@ -116,11 +119,30 @@ function freeCore() {
   core = null
 }
 
+/** Give the canvas to the first waiting mount that can start; a mount that cannot is dropped. */
+function handOver() {
+  while (queue.length > 0 && !queue[0].stop) {
+    const next = queue[0]
+    try {
+      next.stop = run(next)
+    } catch {
+      queue.shift()
+    }
+  }
+}
+
 /** Put the road in `host`. Returns the unmount. Throws if WebGL cannot start. */
 export function mountStage(host: HTMLElement, opts: MountOptions = {}): () => void {
   const lease: Lease = { host, opts, stop: null }
   queue.push(lease)
-  if (queue.length === 1) lease.stop = run(lease)
+  if (queue.length === 1) {
+    try {
+      lease.stop = run(lease)
+    } catch (error) {
+      queue.pop()
+      throw error
+    }
+  }
   return () => {
     const at = queue.indexOf(lease)
     if (at === -1) return
@@ -128,8 +150,7 @@ export function mountStage(host: HTMLElement, opts: MountOptions = {}): () => vo
     if (lease.stop) {
       lease.stop()
       lease.stop = null
-      const next = queue[0]
-      if (next) next.stop = run(next)
+      handOver()
     }
     if (queue.length === 0 && core && !releaseTimer) {
       releaseTimer = window.setTimeout(() => {
@@ -164,6 +185,7 @@ function run(lease: Lease): () => void {
   let offset = 0
   let offsetVel = 0
   let cpu = 0
+  let compiled = false
 
   const applySize = () => {
     const w = Math.max(1, host.clientWidth)
@@ -217,7 +239,7 @@ function run(lease: Lease): () => void {
     if (opts.onStats && frames % 30 === 0) opts.onStats({ step: quality.step, average: quality.average, cpu, frames })
   }
 
-  const running = () => onScreen && !document.hidden && !c.lost
+  const running = () => compiled && onScreen && !document.hidden && !c.lost
   const wake = () => {
     if (!raf && running()) {
       last = 0
@@ -262,10 +284,15 @@ function run(lease: Lease): () => void {
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onRestored)
 
+  let live = true
   applySize()
-  wake()
+  c.ready.then(() => {
+    compiled = true
+    if (live) wake()
+  })
 
   return () => {
+    live = false
     sleep()
     io.disconnect()
     ro.disconnect()

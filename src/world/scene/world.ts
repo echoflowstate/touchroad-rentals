@@ -107,6 +107,8 @@ export interface World {
   setDetail(detail: number): void
   update(frame: Frame): void
   render(renderer: WebGLRenderer): void
+  /** Compile every shader ahead of the first frame (in parallel where the browser can). */
+  compile(renderer: WebGLRenderer): Promise<void>
   /** (Re)build the prefiltered sky; needed again after a lost context is restored. */
   buildEnv(renderer: WebGLRenderer): void
   dispose(): void
@@ -239,6 +241,11 @@ export function createWorld(): World {
     },
     render(renderer) {
       renderer.render(scene, camera)
+    },
+    async compile(renderer) {
+      // Without the parallel extension three only warns and compiles in one go anyway.
+      if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera)
+      else renderer.compile(scene, camera)
     },
     buildEnv(renderer) {
       env?.dispose()
