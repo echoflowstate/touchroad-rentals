@@ -107,7 +107,7 @@ export interface Quote {
   carId: CarId
   start: ISODate
   end: ISODate
-  /** end minus start, at least 1. */
+  /** end minus start, at least 1. 0 only in an empty quote (dates that are not a trip). */
   days: number
   /** One line per priced day: start through the day before end. */
   dayLines: QuoteDayLine[]
