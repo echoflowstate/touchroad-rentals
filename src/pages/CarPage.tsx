@@ -78,27 +78,29 @@ function CarView({ car }: { car: Car }) {
 
   return (
     <>
-      <div className="dusk bg-asphalt pb-10 text-line md:pb-14 md:pt-6">
-        <Gallery car={car} />
-        <div className="wrap mt-6 md:mt-10">
-          <Link to="/#cars" className="link inline-flex min-h-[44px] items-center gap-1.5 text-[0.9375rem] font-semibold">
-            <Icon name="chevron-left" size={18} />
-            All cars
-          </Link>
-          <div className="mt-3 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div className="min-w-0 max-w-2xl">
-              <p className="t-label text-silver">{car.carClass}</p>
-              <h1 className="t-h1 mt-2">{car.title}</h1>
-              <p className="t-lede mt-3 text-silver-light">{car.line}</p>
-              <RatingLine car={car} className="mt-4 text-line" />
+      <div className="dusk bg-asphalt pb-10 text-line md:pb-14 md:pt-6 lg:pt-10">
+        <div className="md:wrap lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-center lg:gap-12">
+          <Gallery car={car} />
+          <div className="wrap mt-6 md:mt-10 md:px-0 lg:mt-0">
+            <Link to="/#cars" className="link inline-flex min-h-[44px] items-center gap-1.5 text-[0.9375rem] font-semibold">
+              <Icon name="chevron-left" size={18} />
+              All cars
+            </Link>
+            <div className="mt-3 flex flex-col gap-6 md:flex-row md:items-end md:justify-between lg:flex-col lg:items-start">
+              <div className="min-w-0 max-w-2xl">
+                <p className="t-label text-silver">{car.carClass}</p>
+                <h1 className="t-h1 mt-2 lg:text-[3rem]">{car.title}</h1>
+                <p className="t-lede mt-3 text-silver-light">{car.line}</p>
+                <RatingLine car={car} className="mt-4 text-line" />
+              </div>
+              <PricePlate label="PER DAY" amount={settings.basePrice} size="md" className="shrink-0 self-start md:self-end lg:self-start" />
             </div>
-            <PricePlate label="PER DAY" amount={settings.basePrice} size="md" className="shrink-0 self-start md:self-end" />
+            {settings.paused ? (
+              <p className="mt-6 inline-block rounded-[0.8rem] bg-asphalt-800 px-4 py-3 font-semibold text-line ring-1 ring-asphalt-600">
+                {RANGE_PROBLEM_TEXT.CAR_PAUSED}
+              </p>
+            ) : null}
           </div>
-          {settings.paused ? (
-            <p className="mt-6 inline-block rounded-[0.8rem] bg-asphalt-800 px-4 py-3 font-semibold text-line ring-1 ring-asphalt-600">
-              {RANGE_PROBLEM_TEXT.CAR_PAUSED}
-            </p>
-          ) : null}
         </div>
       </div>
 

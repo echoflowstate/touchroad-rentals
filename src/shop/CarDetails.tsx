@@ -14,7 +14,7 @@ export function CarFacts({ car }: { car: Car }) {
   return (
     <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
       <section aria-labelledby="facts-title">
-        <h2 id="facts-title" className="t-h2">
+        <h2 id="facts-title" className="t-h3">
           Facts
         </h2>
         <p className="t-lede mt-3 text-sand-ink">{car.line}</p>
@@ -40,7 +40,7 @@ export function CarFacts({ car }: { car: Car }) {
       </section>
 
       <section aria-labelledby="features-title" className="lg:row-span-2">
-        <h2 id="features-title" className="t-h2">
+        <h2 id="features-title" className="t-h3">
           Features
         </h2>
         <ul className="mt-5 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -54,7 +54,7 @@ export function CarFacts({ car }: { car: Car }) {
       </section>
 
       <section aria-labelledby="addons-title">
-        <h2 id="addons-title" className="t-h2">
+        <h2 id="addons-title" className="t-h3">
           Add-ons
         </h2>
         <ul className="mt-5 divide-y divide-sand-300 rounded-[1rem] bg-white ring-1 ring-sand-300">

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { addDays, dayLabel as shortDay, diffDays } from '../shared/dates'
+import { addDays, dayLabel as shortDay, diffDays, shortDate } from '../shared/dates'
 import { RANGE_PROBLEM_TEXT } from '../shared/state'
 import type { ISODate } from '../shared/types'
 import { useLive } from '../state/live'
@@ -22,10 +22,11 @@ import { useRangePick, type RangePick } from './useRangePick'
 const DESKTOP = '(min-width: 768px)'
 const NONE: ReadonlySet<ISODate> = new Set()
 
-/** 'Sat, Dec 20 - Tue, Dec 23 · 3 days', or null without both dates. */
-export function rangeSummary(start: ISODate | null, end: ISODate | null): string | null {
+/** 'Sat, Dec 20 - Tue, Dec 23 (3 days)', compact 'Dec 20 - Dec 23 (3 days)', or null without both dates. */
+export function rangeSummary(start: ISODate | null, end: ISODate | null, compact = false): string | null {
   if (!start || !end) return null
-  return `${shortDay(start)} - ${shortDay(end)} · ${daysWord(Math.max(1, diffDays(start, end)))}`
+  const day = compact ? shortDate : shortDay
+  return `${day(start)} - ${day(end)} (${daysWord(Math.max(1, diffDays(start, end)))})`
 }
 
 /** The one line that tells the customer what to tap next, or why a range was refused. */
@@ -285,7 +286,7 @@ function Prompt({ pick, hasRange, plain = false }: { pick: RangePick; hasRange: 
 }
 
 function Summary({ start, end }: { start: ISODate | null; end: ISODate | null }) {
-  const text = rangeSummary(start, end)
+  const text = rangeSummary(start, end, true)
   return (
     <p className="truncate font-display text-[0.95rem] font-bold tabular-nums text-asphalt">
       {text ?? <span className="font-sans font-normal text-sand-ink">No dates yet</span>}

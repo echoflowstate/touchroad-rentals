@@ -54,7 +54,7 @@ export function TripSign({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false)
   const [thenShow, setThenShow] = useState(false)
   const field = useRef<HTMLButtonElement>(null)
-  const summary = rangeSummary(trip.start, trip.end)
+  const summary = rangeSummary(trip.start, trip.end, true)
 
   const showCars = () => window.setTimeout(() => scrollToId('cars', reduced), 60)
 
@@ -181,14 +181,14 @@ function HeroCar({ row, withDates }: { row: FleetRow; withDates: boolean }) {
           }`}
         />
         <span
-          className={`plate plate-white mx-auto -mt-2.5 flex w-[86%] flex-col items-center px-1 pb-[3px] pt-[4px] leading-none [--bw:1.25px] [--inset:2px] [--r:0.35rem] ${
+          className={`plate plate-white mx-auto -mt-2.5 flex w-[90%] flex-col items-center px-0.5 pb-[3px] pt-[4px] leading-none [--bw:1.25px] [--inset:2px] [--r:0.35rem] ${
             taken ? 'opacity-80' : ''
           }`}
           aria-hidden="true"
         >
           {!taken ? (
             <>
-              <span className="font-display text-[0.8125rem] font-black tabular-nums md:text-[0.95rem]">{price}</span>
+              <PlatePrice text={price} />
               <span className="mt-[1px] text-[0.5625rem] font-bold uppercase tracking-[0.06em] text-sand-ink">
                 {total ? 'total' : 'day'}
               </span>
@@ -199,5 +199,16 @@ function HeroCar({ row, withDates }: { row: FleetRow; withDates: boolean }) {
         </span>
       </Link>
     </li>
+  )
+}
+
+/** A tiny plate's price: whole dollars, with any cents set small and raised. */
+function PlatePrice({ text }: { text: string }) {
+  const [whole, cents] = text.split('.')
+  return (
+    <span className="whitespace-nowrap font-display text-[0.8125rem] font-black tabular-nums md:text-[0.95rem]">
+      {whole}
+      {cents ? <span className="align-[0.35em] text-[0.6em]">.{cents}</span> : null}
+    </span>
   )
 }

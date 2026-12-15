@@ -98,7 +98,7 @@ export function ReviewsSection() {
     <section aria-labelledby="reviews-title" className="band bg-sand text-asphalt">
       <div className="wrap">
         <GuideSign id="reviews-title" as="h2" title={siteConfig.copy.reviewsHeading} size="md" />
-        <div className="mt-7 flex flex-wrap gap-2.5" role="group" aria-label="Reviews of">
+        <div className="snap-strip -mx-5 mt-7 flex gap-2.5 overflow-x-auto px-5 pb-1 sm:-mx-7 sm:px-7 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0" role="group" aria-label="Reviews of">
           <FilterChip pressed={carId === null} onClick={() => setCarId(null)}>
             All cars
           </FilterChip>
@@ -151,7 +151,7 @@ function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick:
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-left font-display text-[0.9375rem] font-bold leading-tight transition-colors duration-150 ease-metal ${
+      className={`inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-4 py-2 text-left font-display text-[0.9375rem] font-bold leading-tight transition-colors duration-150 ease-metal ${
         pressed ? 'bg-asphalt text-line' : 'bg-sand-50 text-asphalt ring-1 ring-inset ring-sand-300 hover:bg-sand-200'
       }`}
     >

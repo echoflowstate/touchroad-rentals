@@ -137,8 +137,8 @@ function PhotoGallery({ car, photos }: { car: Car; photos: readonly CarPhoto[] }
       </div>
 
       {n > 1 ? (
-        <div className="wrap mt-3 md:mt-4">
-          <ul className="snap-strip flex gap-2 overflow-x-auto pb-1 md:justify-center" aria-label="Photos">
+        <div className="mt-3 px-5 sm:px-7 md:mt-4 md:px-0">
+          <ul className="snap-strip flex gap-2 overflow-x-auto p-0.5 pb-1 md:mx-auto md:w-max md:max-w-full" aria-label="Photos">
             {photos.map((photo, i) => (
               <li key={photo.id} className="shrink-0">
                 <button

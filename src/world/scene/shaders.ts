@@ -115,7 +115,7 @@ vec3 beamLight(vec3 P, vec3 N, out vec3 L, out float r) {
   if (fwd <= 0.0) return vec3(0.0);
   vec2 a = vec2(dot(L, uBeamRight), dot(L, uBeamUp)) / fwd;
   // Like a real low beam: a firm edge on the far side, a long soft spill toward the car.
-  a /= vec2(uBeamSpread.x, uBeamSpread.y * (a.y > 0.0 ? 1.8 : 1.0));
+  a /= vec2(uBeamSpread.x, uBeamSpread.y * (a.y > 0.0 ? 1.8 : 1.25));
   float q = dot(a, a);
   float profile = exp(-3.0 * q) * 0.58 + exp(-0.9 * q) * 0.30 + exp(-0.22 * q) * 0.12;
   return uBeamColor * (uBeamI * profile * max(dot(N, L), 0.0) / r2);
@@ -130,14 +130,14 @@ float retroLobe(vec3 L, vec3 V, float width) {
 
 /** Sand: drifts on the shoulders, tongues blown across the edge, low dunes further out. */
 export const SAND = /* glsl */ `
-const vec2 WIND = vec2(0.94, 0.34);
+const vec2 WIND = vec2(0.8, 0.6);
 const float ROAD_EDGE = 4.45;
 
 vec2 windSpace(vec2 rs) {
   return vec2(dot(rs, WIND), dot(rs, vec2(-WIND.y, WIND.x)));
 }
 
-/** 0 bare asphalt .. 1 deep sand. The gulf side (left) carries more. */
+/** 0 bare asphalt .. 1 deep sand: soft fans blown across the edge. The gulf side (left) carries more. */
 float sandCover(vec2 rs) {
   float au = abs(rs.x);
   if (au < 2.3) return 0.0;
@@ -145,12 +145,12 @@ float sandCover(vec2 rs) {
   float edge = ROAD_EDGE + (vnoise(vec2(rs.y * 0.7, side * 9.0)) - 0.5) * 0.35;
   float beyond = au - edge;
   vec2 q = windSpace(rs);
-  q.y += (vnoise(q * 0.7 + 2.0) - 0.5) * 0.9;
-  float n = vnoise(q * vec2(0.5, 2.2)) * 0.5 + vnoise(q * vec2(1.1, 4.7) + 3.1) * 0.3 + vnoise(q * vec2(2.3, 9.5) + 7.7) * 0.2;
-  float reach = clamp(-beyond / (side > 0.0 ? 1.3 : 2.0), 0.0, 1.0);
-  float t = 0.28 + reach * 0.6;
-  float tongues = smoothstep(t - 0.2, t + 0.24, n) * (1.0 - reach * 0.5);
-  return max(smoothstep(-0.7, 0.6, beyond + (n - 0.5) * 0.5), tongues);
+  q.y += (vnoise(q * 0.6 + 2.0) - 0.5) * 1.2;
+  float n = vnoise(q * vec2(0.45, 1.1)) * 0.5 + vnoise(q * vec2(1.0, 2.4) + 3.1) * 0.3 + vnoise(q * vec2(2.2, 5.0) + 7.7) * 0.2;
+  float reach = clamp(-beyond / (side > 0.0 ? 1.4 : 2.1), 0.0, 1.0);
+  float t = 0.3 + reach * 0.55;
+  float fans = smoothstep(t - 0.22, t + 0.22, n) * (1.0 - reach * 0.6);
+  return max(smoothstep(-0.8, 0.8, beyond + (n - 0.5) * 0.9), fans);
 }
 
 /** Metres the sand lifts above the road plane: smooth piles at the edge, low dunes further out. */
@@ -342,8 +342,10 @@ void main() {
     float wearN = fbm3(rs * vec2(14.0, 3.0) + 2.0, max(fw.x * 14.0, fw.y * 3.0));
     float wearD = fbm3(rs * vec2(40.0, 9.0) + 5.0, max(fw.x * 40.0, fw.y * 9.0));
     float worn = wearN * 0.65 + wearD * 0.35;
-    paintCov = max(edgeR + edgeL, dash * smoothstep(0.36, 0.5, worn + 0.06));
-    paintCov *= mix(0.5, 1.0, smoothstep(0.30, 0.42, worn + 0.06)) * mix(1.0, 0.7 + 0.3 * stone, stoneK);
+    // Edge lines wear in spots and carry road grime; dashes wear through where tyres cross them.
+    float edges = (edgeR + edgeL) * smoothstep(0.2, 0.32, worn) * (0.72 + 0.28 * smoothstep(0.3, 0.7, wearN));
+    paintCov = max(edges, dash * smoothstep(0.36, 0.5, worn + 0.06));
+    paintCov *= mix(0.55, 1.0, smoothstep(0.30, 0.42, worn + 0.06)) * mix(1.0, 0.7 + 0.3 * stone, stoneK);
     paintCov *= 1.0 - tar * 0.8;
   }
 
@@ -357,16 +359,17 @@ void main() {
   // ---------------------------------------------------------------- sand
   float sandAmt = 0.0;
   float rip = 0.0;
-  vec3 sand = vec3(0.56, 0.52, 0.46);
+  vec3 sand = vec3(0.50, 0.47, 0.42);
   if (cov > 0.0) {
     vec2 q = windSpace(rs);
     float rippleK = (1.0 - smoothstep(0.25, 0.7, foot / 0.085)) * step(0.5, uDetail);
     float warp = vnoise(q * vec2(1.5, 4.0)) * 5.0 + vnoise(q * vec2(0.4, 1.2) + 4.0) * 7.0;
     rip = cos(q.x / 0.085 * 6.2832 + warp) * rippleK * smoothstep(0.45, 0.95, cov);
-    // Sand settles into the gaps between stones before it covers them.
-    float settle = smoothstep(stone * 0.55 - 0.05, stone * 0.55 + 0.25, cov);
-    sandAmt = max(settle * smoothstep(0.02, 0.35, cov) * 0.8, smoothstep(0.3, 0.92, cov));
-    sand *= (0.88 + 0.24 * fbm3(rs * 160.0, foot * 160.0)) * (0.9 + 0.2 * vnoise(rs * 0.4));
+    // Thin sand lies in the gaps between stones first, and thins out grain by grain.
+    float grain = fbm3(rs * 160.0, foot * 160.0);
+    float thin = (0.5 - stone) * 0.3 + (grain - 0.5) * 0.45;
+    sandAmt = smoothstep(0.12, 0.9, cov + thin * (1.0 - cov));
+    sand *= (0.88 + 0.24 * grain) * (0.9 + 0.2 * vnoise(rs * 0.4));
   }
 
   // ---------------------------------------------------------------- normal
