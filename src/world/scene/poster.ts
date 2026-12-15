@@ -4,6 +4,7 @@
  *
  *   ?still=1600x1000&ss=2   one still at rest, supersampled, as window.__still (PNG data URL)
  *   &beam=0.3,0.7,1         the still with the beam at x, y (fractions) and strength
+ *   &step=N (with still)     the still with the shader detail of quality step N
  *   (no query)              the live stage with the real beam; stats on window.__stats
  *   &step=N                 start the live stage at quality step N
  *   &lock=1                 and hold it there (to measure one step)
@@ -31,6 +32,7 @@ if (still) {
     h,
     Number(params.get('ss') ?? 1),
     beam ? { x: beam[0], y: beam[1], strength: beam[2] } : undefined,
+    Number(params.get('step') ?? 0),
   )
 } else {
   const stats: StageStats & { firstFrame: boolean } = { step: 0, average: 0, cpu: 0, frames: 0, firstFrame: false }

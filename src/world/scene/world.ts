@@ -60,6 +60,10 @@ const FAR_D = 58
 const SPREAD = new Vector2(Math.tan((10 * Math.PI) / 180), Math.tan((2.8 * Math.PI) / 180))
 /** Irradiance at the centre of the pool at full strength. */
 const POOL = 7.5
+/** Aims nearer than this keep the full spill; further aims keep the spill this distance would give. */
+const SPILL_D = 11
+/** Nothing is lit brighter than this many times the pool: the light rolls off instead of clipping. */
+const CAP = 1.35
 
 export interface Framing {
   vFov: number
@@ -129,6 +133,8 @@ export function createWorld(): World {
     uBeamUp: { value: new Vector3(0, 1, 0) },
     uBeamSpread: { value: SPREAD.clone() },
     uBeamI: { value: 0 },
+    uSpill: { value: 1 },
+    uBeamCap: { value: POOL },
     uBeamColor: { value: new Vector3(1.0, 0.92, 0.8) },
     uGlowDir: { value: GLOW.clone() },
     uCam: { value: camera.position },
@@ -238,6 +244,9 @@ export function createWorld(): World {
       const cosAtTarget = lamp.y / r
       const strength = Math.min(1, Math.max(0, f.strength))
       shared.uBeamI.value = (POOL * strength * Math.pow(12 / r, 0.35) * r * r) / cosAtTarget
+      // The spill does not grow with the aim: far aims keep a dark, believable foreground.
+      shared.uSpill.value = Math.min(1, Math.pow(SPILL_D / r, 1.7))
+      shared.uBeamCap.value = POOL * CAP * Math.max(0.05, strength)
     },
     render(renderer) {
       renderer.render(scene, camera)

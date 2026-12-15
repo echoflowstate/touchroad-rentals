@@ -13,13 +13,17 @@ import { getBeam, IDLE_STRENGTH, REST } from '../beam'
 import { basePixelRatio, createQualityStepper, type QualityStepper } from './quality'
 import { createWorld, type World } from './world'
 
-/** Render scale per quality step, and the shader detail at that step (2 full, 1 no glints, 0 plain). */
+/**
+ * Render scale per quality step, and the shader detail at that step (2 full, 1 no glints, 0 plain).
+ * Detail goes first and resolution last: a softer surface reads as distance, a low-resolution
+ * canvas reads as pixels.
+ */
 export const STEPS: ReadonlyArray<{ scale: number; detail: number }> = [
   { scale: 1, detail: 2 },
-  { scale: 0.85, detail: 2 },
-  { scale: 0.72, detail: 1 },
-  { scale: 0.6, detail: 1 },
-  { scale: 0.48, detail: 0 },
+  { scale: 1, detail: 1 },
+  { scale: 0.88, detail: 0 },
+  { scale: 0.76, detail: 0 },
+  { scale: 0.66, detail: 0 },
 ]
 
 /** Metres of road per px of page scroll, and how softly the road comes to a stop. */
@@ -326,6 +330,7 @@ export function renderStill(
   height: number,
   supersample = 1,
   beam: { x: number; y: number; strength: number } = { x: REST.x, y: REST.y, strength: IDLE_STRENGTH },
+  step = 0,
 ): string {
   const canvas = document.createElement('canvas')
   const renderer = makeRenderer(canvas)
@@ -335,7 +340,7 @@ export function renderStill(
     renderer.setPixelRatio(supersample)
     renderer.setSize(width, height, false)
     world.setSize(width, height, supersample)
-    world.setDetail(STEPS[0].detail)
+    world.setDetail(STEPS[step].detail)
     world.update({
       beamX: width * beam.x,
       beamY: height * beam.y,
