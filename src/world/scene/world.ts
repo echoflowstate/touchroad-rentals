@@ -63,7 +63,7 @@ const POOL = 7.5
 /** Aims nearer than this keep the full spill; further aims keep the spill this distance would give. */
 const SPILL_D = 11
 /** Nothing is lit brighter than this many times the pool: the light rolls off instead of clipping. */
-const CAP = 1.35
+const CAP = 1.2
 
 export interface Framing {
   vFov: number

@@ -5,7 +5,7 @@
  * screen; on desktop it sits left and the road breathes on the right.
  * Owner: SHOP.
  */
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { money } from '../shared/format'
 import { siteConfig, type SpotId } from '../site.config'
@@ -21,34 +21,68 @@ import { fleetRows, offeredCars, type FleetRow } from './fleet'
 import { CarFrame } from './Photo'
 import { heroLine, scrollToId } from './words'
 
+/** The entrance, in ms after the hero mounts: the words wait a moment for the lights. */
+const WORDS_AT = 260
+const WORD_STEP = 65
+/** The lights come on only if the hero mounts this soon after the page began. */
+const IGNITE_WINDOW_MS = 2500
+
 export function Hero() {
   const { state } = useLive()
   const count = offeredCars(state).length
+  // The lights come on once, as the page opens; coming back to the road later, they are already on.
+  const [ignite] = useState(() => typeof performance !== 'undefined' && performance.now() < IGNITE_WINDOW_MS)
+  const words = siteConfig.copy.headline.split(' ')
+  const after = WORDS_AT + words.length * WORD_STEP
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-asphalt">
       <RoadStage className="-z-20" />
       <div aria-hidden="true" className="hero-scrim pointer-events-none absolute inset-0 -z-10" />
+      {ignite ? (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+          <div className="ignite ignite-pool" />
+          <div className="ignite ignite-night" />
+        </div>
+      ) : null}
       <div className="wrap relative pb-7 pt-5 md:pb-20 md:pt-16 lg:pb-20 lg:pt-14">
         <div className="max-w-[35rem] lg:max-w-[38rem]">
           <h1 id="hero-title" className="t-display text-line lg:w-[48rem] lg:max-w-[calc(100vw-5rem)] lg:text-[4.75rem]">
-            {siteConfig.copy.headline}
+            {words.map((word, i) => (
+              <Fragment key={i}>
+                <span className="enter-word" style={delay(WORDS_AT + i * WORD_STEP)}>
+                  {word}
+                </span>
+                {i < words.length - 1 ? ' ' : null}
+              </Fragment>
+            ))}
           </h1>
-          <p className="silver-lit mt-2.5 font-display text-[1.15rem] font-bold leading-snug md:mt-4 md:text-[1.6rem]">
+          <p
+            className="enter-fade silver-lit mt-2.5 font-display text-[1.15rem] font-bold leading-snug md:mt-4 md:text-[1.6rem]"
+            style={delay(after + 60)}
+          >
             {siteConfig.copy.pricePromise}
           </p>
-          <p className="mt-2 max-w-[33rem] text-[0.875rem] leading-snug text-silver md:mt-3 md:text-[1.0625rem] md:leading-normal">
+          <p
+            className="enter mt-2 max-w-[33rem] text-[0.875rem] leading-snug text-silver md:mt-3 md:text-[1.0625rem] md:leading-normal"
+            style={delay(after + 160)}
+          >
             {heroLine(count)}
           </p>
-          <TripSign className="mt-4 md:mt-8" />
-          <HeroCars className="mt-3.5 md:mt-6" />
+          <TripSign className="enter-sign mt-4 md:mt-8" style={delay(after + 260)} />
+          <HeroCars className="mt-3.5 md:mt-6" enterFrom={after + 420} />
         </div>
       </div>
     </section>
   )
 }
 
+/** An entrance delay for the .enter classes (index.css). */
+function delay(ms: number): CSSProperties {
+  return { '--d': `${Math.round(ms)}ms` } as CSSProperties
+}
+
 /** The trip sign: Pick-up (segmented), Dates (opens the range calendar), Show cars. */
-export function TripSign({ className = '' }: { className?: string }) {
+export function TripSign({ className = '', style }: { className?: string; style?: CSSProperties }) {
   const trip = useTrip()
   const reduced = useReducedMotion()
   const [open, setOpen] = useState(false)
@@ -59,7 +93,7 @@ export function TripSign({ className = '' }: { className?: string }) {
   const showCars = () => window.setTimeout(() => scrollToId('cars', reduced), 60)
 
   return (
-    <GuideSign as="h2" title="Pick your dates" size="md" wide className={`trip-sign ${className}`}>
+    <GuideSign as="h2" title="Pick your dates" size="md" wide className={`trip-sign ${className}`} style={style}>
       <div className="mt-3.5 grid gap-3 md:mt-5 md:gap-4">
         <fieldset className="min-w-0">
           <legend className="t-label mb-1.5 text-white">Pick-up</legend>
@@ -139,7 +173,7 @@ export function TripSign({ className = '' }: { className?: string }) {
 }
 
 /** The five cars, small: a real photo and a tiny plate with the day price or the trip total. */
-export function HeroCars({ className = '' }: { className?: string }) {
+export function HeroCars({ className = '', enterFrom }: { className?: string; enterFrom?: number }) {
   const { state } = useLive()
   const trip = useTrip()
   const dates = useMemo(
@@ -149,14 +183,19 @@ export function HeroCars({ className = '' }: { className?: string }) {
   const rows = useMemo(() => fleetRows(state, dates), [state, dates])
   return (
     <ul className={`grid grid-cols-5 gap-2 md:gap-3 ${className}`} aria-label={dates ? 'Cars, total for your dates' : 'Cars, price per day'}>
-      {rows.map((row) => (
-        <HeroCar key={row.car.id} row={row} withDates={!!dates} />
+      {rows.map((row, i) => (
+        <HeroCar
+          key={row.car.id}
+          row={row}
+          withDates={!!dates}
+          enterAt={enterFrom === undefined ? undefined : enterFrom + i * 70}
+        />
       ))}
     </ul>
   )
 }
 
-function HeroCar({ row, withDates }: { row: FleetRow; withDates: boolean }) {
+function HeroCar({ row, withDates, enterAt }: { row: FleetRow; withDates: boolean; enterAt?: number }) {
   const { car, available } = row
   const price = money(row.amount)
   const taken = row.check?.problem === 'DATES_TAKEN'
@@ -167,7 +206,10 @@ function HeroCar({ row, withDates }: { row: FleetRow; withDates: boolean }) {
       ? `${car.title}, ${price} total for your dates`
       : `${car.title}, ${price} a day`
   return (
-    <li className="min-w-0">
+    <li
+      className={`min-w-0 ${enterAt === undefined ? '' : 'enter'}`}
+      style={enterAt === undefined ? undefined : delay(enterAt)}
+    >
       <Link to={`/car/${car.id}`} aria-label={label} className="group block rounded-[0.55rem] outline-offset-2">
         <CarFrame
           carId={car.id}

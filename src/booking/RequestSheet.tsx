@@ -296,52 +296,55 @@ export function RequestSheet({ carId, open, onClose, onChangeDates }: RequestShe
     <Sheet open={open} onClose={handleClose} title="Your request" tone="light" width="lg" footer={footer}>
       <div className="space-y-5">
         {inSteps ? <LaneMarkers steps={STEPS} current={stepIndex} /> : null}
-        {shown === 'trip' ? (
-          <TripStep
-            headingRef={headingRef}
-            car={car}
-            start={trip.start}
-            end={trip.end}
-            spot={trip.spot}
-            addOns={addOns}
-            check={check}
-            addOnPrices={addOnPrices}
-            onSpot={trip.setSpot}
-            onToggleAddOn={trip.toggleAddOn}
-            onChangeDates={changeDates}
-            onNext={nextFromTrip}
-          />
-        ) : null}
-        {shown === 'you' ? (
-          <YouStep
-            headingRef={headingRef}
-            fieldRefs={fieldRefs}
-            values={values}
-            errors={visibleErrors}
-            website={website}
-            remembered={remembered}
-            status={status}
-            onChange={onChange}
-            onBlur={(f) => setTouched((t) => (t[f] ? t : { ...t, [f]: true }))}
-            onWebsite={setWebsite}
-            onClear={clearMine}
-            onNext={nextFromYou}
-          />
-        ) : null}
-        {shown === 'send' && check ? (
-          <SendStep
-            headingRef={headingRef}
-            car={car}
-            check={check}
-            spot={trip.spot}
-            values={values}
-            notice={notice}
-            onEdit={goTo}
-            onChangeDates={changeDates}
-          />
-        ) : null}
-        {shown === 'sent' && sent ? <SentScreen headingRef={headingRef} sent={sent} onDone={handleClose} /> : null}
-        {shown === 'failed' && failure ? <FailedScreen headingRef={headingRef} failure={failure} /> : null}
+        {/* Each step settles in as it arrives. */}
+        <div key={shown} className="step-in">
+          {shown === 'trip' ? (
+            <TripStep
+              headingRef={headingRef}
+              car={car}
+              start={trip.start}
+              end={trip.end}
+              spot={trip.spot}
+              addOns={addOns}
+              check={check}
+              addOnPrices={addOnPrices}
+              onSpot={trip.setSpot}
+              onToggleAddOn={trip.toggleAddOn}
+              onChangeDates={changeDates}
+              onNext={nextFromTrip}
+            />
+          ) : null}
+          {shown === 'you' ? (
+            <YouStep
+              headingRef={headingRef}
+              fieldRefs={fieldRefs}
+              values={values}
+              errors={visibleErrors}
+              website={website}
+              remembered={remembered}
+              status={status}
+              onChange={onChange}
+              onBlur={(f) => setTouched((t) => (t[f] ? t : { ...t, [f]: true }))}
+              onWebsite={setWebsite}
+              onClear={clearMine}
+              onNext={nextFromYou}
+            />
+          ) : null}
+          {shown === 'send' && check ? (
+            <SendStep
+              headingRef={headingRef}
+              car={car}
+              check={check}
+              spot={trip.spot}
+              values={values}
+              notice={notice}
+              onEdit={goTo}
+              onChangeDates={changeDates}
+            />
+          ) : null}
+          {shown === 'sent' && sent ? <SentScreen headingRef={headingRef} sent={sent} onDone={handleClose} /> : null}
+          {shown === 'failed' && failure ? <FailedScreen headingRef={headingRef} failure={failure} /> : null}
+        </div>
       </div>
     </Sheet>
   )

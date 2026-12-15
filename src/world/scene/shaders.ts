@@ -384,7 +384,7 @@ void main() {
   // ---------------------------------------------------------------- sand
   float sandAmt = 0.0;
   float rip = 0.0;
-  vec3 sand = vec3(0.31, 0.288, 0.255);
+  vec3 sand = vec3(0.265, 0.246, 0.218);
   if (cov > 0.0) {
     vec2 q = windSpace(rs);
     float rippleK = (1.0 - smoothstep(0.12, 0.4, foot / 0.085)) * 0.7;

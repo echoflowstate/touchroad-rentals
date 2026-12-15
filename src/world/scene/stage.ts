@@ -29,6 +29,16 @@ export const STEPS: ReadonlyArray<{ scale: number; detail: number }> = [
 /** Metres of road per px of page scroll, and how softly the road comes to a stop. */
 const ROAD_PER_PX = 0.032
 const ROAD_EASE = 0.45
+/** The drive: once the road is up it rolls toward the viewer at an easy pace (m/s), reached over CRUISE_RAMP s. */
+const CRUISE = 2.6
+const CRUISE_RAMP = 5
+/**
+ * Metres of drive before the road starts over, out of sight: the canvas dips to the
+ * poster underneath (the same road at the start) and comes back from there, so the
+ * surface noise never runs into float precision far down the road.
+ */
+const CRUISE_LIMIT = 450
+const RESTART_MS = 340
 const EXPOSURE = 1.0
 const KEEP_MS = 4000
 
@@ -190,6 +200,9 @@ function run(lease: Lease): () => void {
   let offsetVel = 0
   let cpu = 0
   let compiled = false
+  let drive = 0
+  let driveTime = 0
+  let restartAt = 0
 
   const applySize = () => {
     const w = Math.max(1, host.clientWidth)
@@ -221,6 +234,19 @@ function run(lease: Lease): () => void {
     const ease = easeTo(offset, goal, offsetVel, ROAD_EASE, dt / 1000)
     offset = ease[0]
     offsetVel = ease[1]
+    if (shown && !opts.lockStep) {
+      driveTime += dt / 1000
+      const k = Math.min(1, driveTime / CRUISE_RAMP)
+      drive += CRUISE * k * k * (3 - 2 * k) * (dt / 1000)
+      if (drive > CRUISE_LIMIT && !restartAt) {
+        restartAt = now + RESTART_MS
+        canvas.style.opacity = '0'
+      } else if (restartAt && now >= restartAt) {
+        restartAt = 0
+        drive = 0
+        canvas.style.opacity = '1'
+      }
+    }
     const b = getBeam()
     world.update({
       beamX: b.x,
@@ -230,7 +256,7 @@ function run(lease: Lease): () => void {
       top: rect.top,
       width: rect.width,
       height: rect.height,
-      offset,
+      offset: offset + drive,
     })
     world.render(renderer)
     cpu += (performance.now() - began - cpu) * 0.05

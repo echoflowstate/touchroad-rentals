@@ -6,12 +6,14 @@
  * Every sign is sheet metal: real proportions, rounded corners, a legend line
  * set in from the edge, Overpass with open spacing, a faint microprismatic
  * sheeting lattice, and a flare where the beam falls (src/system/light.ts).
- * Plates settle like metal when they appear; still under reduced motion.
+ * Plates settle like metal when they appear; signs swing in like hung signs
+ * and marker plates turn in on their posts the first time they come on screen
+ * (src/system/reveal.ts). Still under reduced motion.
  *
  * Signs guide; they never decorate. If a sign does not tell the customer where
  * to go or what something costs, it does not belong.
  */
-import { useRef, type ElementType, type ReactNode, type Ref } from 'react'
+import { useRef, type CSSProperties, type ElementType, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { money } from '../shared/format'
 import { siteConfig } from '../site.config'
@@ -63,6 +65,10 @@ export interface GuideSignProps {
   children?: ReactNode
   /** Addition: stretch to the container's width instead of fitting the legend. */
   wide?: boolean
+  /** Addition: swing in like a hung sign the first time it is on screen. Default: yes, unless it holds children. */
+  reveal?: boolean
+  /** Addition: inline style (an entrance delay). */
+  style?: CSSProperties
 }
 
 export function GuideSign({
@@ -76,9 +82,12 @@ export function GuideSign({
   id,
   children,
   wide = false,
+  reveal = !children,
+  style,
 }: GuideSignProps) {
   const ref = useRef<HTMLElement>(null)
   useLit(ref)
+  const swing = reveal ? 'sign' : undefined
   const arrowEl = arrow === 'none' ? null : <SignArrow dir={arrow} />
   const classes = `sign sign-green ${lit} ${SIGN_SIZE[size]} ${wide ? 'flex w-full' : 'inline-flex max-w-full'} items-center gap-x-[0.75em] text-left ${className}`
   const body = (
@@ -94,13 +103,13 @@ export function GuideSign({
   )
   if (to) {
     return (
-      <Link ref={ref as Ref<HTMLAnchorElement>} to={to} className={classes} id={id}>
+      <Link ref={ref as Ref<HTMLAnchorElement>} to={to} className={classes} id={id} style={style} data-reveal={swing}>
         {body}
       </Link>
     )
   }
   return (
-    <div ref={ref as Ref<HTMLDivElement>} className={classes} id={id}>
+    <div ref={ref as Ref<HTMLDivElement>} className={classes} id={id} style={style} data-reveal={swing}>
       {body}
     </div>
   )
@@ -111,7 +120,7 @@ export function Plaque({ children, className = '' }: { children: ReactNode; clas
   const ref = useRef<HTMLParagraphElement>(null)
   useLit(ref)
   return (
-    <p ref={ref} className={`sign sign-green plaque ${lit} px-3.5 py-2 text-[0.8125rem] font-semibold leading-snug tracking-[0.02em] ${className}`}>
+    <p ref={ref} data-reveal="sign" className={`sign sign-green plaque ${lit} px-3.5 py-2 text-[0.8125rem] font-semibold leading-snug tracking-[0.02em] ${className}`}>
       {children}
     </p>
   )
@@ -137,7 +146,7 @@ export function ExitSign({ name, className = '', arrow = 'none', as: Tag = 'li' 
   useLit(tab)
   useLit(panel)
   return (
-    <Tag className={`exit ${className}`}>
+    <Tag className={`exit ${className}`} data-reveal="sign">
       <span ref={tab} className={`exit-tab sign sign-green ${lit}`} aria-hidden="true">
         EXIT
       </span>
@@ -291,6 +300,7 @@ export function MarkerPlate({
       ref={ref}
       className={`plate ${tone === 'dark' ? 'plate-black' : 'plate-white'} plate-marker ${MARKER_SIZE[size]} ${lit} ${className}`}
       aria-hidden="true"
+      data-reveal="flip"
     >
       {n}
     </span>

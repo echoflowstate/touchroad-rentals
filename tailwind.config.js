@@ -122,7 +122,7 @@ export default {
           to: { transform: 'none' },
         },
         'panel-in': {
-          from: { opacity: '0', transform: 'translateY(8px)' },
+          from: { opacity: '0', transform: 'translateY(10px) scale(0.975)' },
           to: { opacity: '1', transform: 'none' },
         },
         'fade-in': {
@@ -132,8 +132,8 @@ export default {
       },
       animation: {
         settle: 'settle 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
-        'sheet-up': 'sheet-up 250ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
-        'panel-in': 'panel-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'sheet-up': 'sheet-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'panel-in': 'panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both',
         'fade-in': 'fade-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },
       screens: {

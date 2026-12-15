@@ -60,7 +60,7 @@ export function Steps({ tone = 'dark', titleAs: Title = 'h3', className = '' }: 
             </span>
           ) : null}
           <MarkerPlate n={step.n} className="relative z-10" />
-          <div className="min-w-0 pt-1 md:pt-6">
+          <div className="min-w-0 pt-1 md:pt-6" data-reveal="rise">
             <Title className="t-h3 font-extrabold">{step.title}</Title>
             <p className="t-body ink-2 mt-1.5 max-w-[22rem]">{step.body}</p>
           </div>
@@ -134,7 +134,7 @@ export function ContactBand({ className = '' }: ContactBandProps) {
   return (
     <div className={`grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5 ${className}`}>
       {phones.map((phone) => (
-        <div key={phone.e164} className="flex flex-col rounded-2xl p-5 ring-1 ring-inset ring-[var(--rule)] md:p-6">
+        <div key={phone.e164} className="flex flex-col rounded-2xl p-5 ring-1 ring-inset ring-[var(--rule)] md:p-6" data-reveal="rise">
           <p className="t-label ink-2">Call or text</p>
           <p className="mt-2 font-display text-[1.75rem] font-extrabold leading-none tabular-nums tracking-[0.01em] md:text-[2rem]">
             {phone.display}
@@ -149,7 +149,10 @@ export function ContactBand({ className = '' }: ContactBandProps) {
           </div>
         </div>
       ))}
-      <div className="flex flex-col rounded-2xl p-5 ring-1 ring-inset ring-[var(--rule)] md:col-span-2 md:p-6 lg:col-span-1">
+      <div
+        className="flex flex-col rounded-2xl p-5 ring-1 ring-inset ring-[var(--rule)] md:col-span-2 md:p-6 lg:col-span-1"
+        data-reveal="rise"
+      >
         <p className="t-label ink-2">Email</p>
         <p className="mt-2 break-words font-display text-[1.25rem] font-bold leading-tight md:text-[1.4rem]">{email}</p>
         <div className="mt-auto pt-5">
@@ -192,7 +195,11 @@ export function PageHead({ title, sub, arrow = 'down', lede, children, className
     <div className={`dusk bg-asphalt ${className}`}>
       <div className="wrap pb-12 pt-10 md:pb-20 md:pt-20">
         <GuideSign as="h1" title={title} sub={sub} arrow={arrow} size="lg" />
-        {lede ? <p className="t-lede silver-lit mt-7 max-w-[40rem] md:mt-9">{lede}</p> : null}
+        {lede ? (
+          <p className="t-lede silver-lit mt-7 max-w-[40rem] md:mt-9" data-reveal="fade">
+            {lede}
+          </p>
+        ) : null}
         {children}
       </div>
     </div>
