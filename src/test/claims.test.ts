@@ -1,39 +1,15 @@
-// @ts-ignore - no Node type package is installed in this preview, and the audit
-// only needs these two calls to walk the shipped files.
+// The claims audit, run as a test. It walks what ships and fails with the file
+// and line of anything the site is not allowed to say. Lead-owned.
 import { readdirSync, readFileSync } from 'node:fs'
-import { SAMPLE_FLEET } from '../data/fleet'
-import { CITIES, siteConfig } from '../site.config'
+import { PHONES, EMAIL, siteConfig } from '../site.config'
 
 declare const process: { cwd(): string }
 
-/**
- * The claims audit, run as a test. It walks what actually ships and fails with
- * the file and line of anything the product is not allowed to say.
- */
-
 const ROOT = process.cwd()
-const SCAN_DIRS = ['src', 'public', 'scripts']
-const SCAN_FILES = ['index.html', 'netlify.toml']
-const SKIP_DIRS = ['node_modules', 'dist', '.git']
-const BINARY_EXTENSIONS = [
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.gif',
-  '.ico',
-  '.webp',
-  '.avif',
-  '.woff',
-  '.woff2',
-  '.ttf',
-  '.otf',
-  '.eot',
-  '.mp4',
-  '.pdf',
-  '.zip',
-]
-
-/** This file. It is scanned too, so its own words are assembled at runtime. */
+const SCAN_DIRS = ['src', 'public', 'scripts', 'netlify']
+const SCAN_FILES = ['index.html', 'netlify.toml', 'README.md', 'package.json']
+const SKIP_DIRS = ['node_modules', 'dist', '.git', '.netlify']
+const BINARY = /\.(png|jpe?g|gif|ico|webp|avif|woff2?|ttf|otf|eot|mp4|pdf|zip|bin)$/i
 const SELF = 'src/test/claims.test.ts'
 
 interface ScannedFile {
@@ -41,289 +17,187 @@ interface ScannedFile {
   lines: string[]
 }
 
-function isBinary(path: string): boolean {
-  const lower = path.toLowerCase()
-  return BINARY_EXTENSIONS.some((extension) => lower.endsWith(extension))
-}
-
-function readOne(relativePath: string): ScannedFile {
-  const text: string = readFileSync(`${ROOT}/${relativePath}`, 'utf8')
-  return { path: relativePath, lines: text.split('\n') }
-}
-
-function walk(relativeDir: string, out: ScannedFile[]): void {
-  const entries = readdirSync(`${ROOT}/${relativeDir}`, { withFileTypes: true })
-  for (const entry of entries) {
-    const child = `${relativeDir}/${entry.name}`
+function walk(dir: string, out: ScannedFile[]): void {
+  for (const entry of readdirSync(`${ROOT}/${dir}`, { withFileTypes: true })) {
+    const child = `${dir}/${entry.name}`
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.indexOf(entry.name) !== -1) continue
-      walk(child, out)
-    } else if (entry.isFile() && !isBinary(child)) {
-      out.push(readOne(child))
+      if (SKIP_DIRS.indexOf(entry.name) === -1) walk(child, out)
+    } else if (entry.isFile() && !BINARY.test(child)) {
+      out.push({ path: child, lines: readFileSync(`${ROOT}/${child}`, 'utf8').split('\n') })
     }
   }
 }
 
-function collect(): ScannedFile[] {
-  const out: ScannedFile[] = []
-  for (const dir of SCAN_DIRS) walk(dir, out)
-  for (const file of SCAN_FILES) out.push(readOne(file))
-  return out
-}
+const FILES: ScannedFile[] = []
+for (const dir of SCAN_DIRS) walk(dir, FILES)
+for (const file of SCAN_FILES) FILES.push({ path: file, lines: readFileSync(`${ROOT}/${file}`, 'utf8').split('\n') })
 
-const FILES = collect()
-/** Everything but this file, for the checks whose patterns live here literally. */
-const OTHERS = FILES.filter((file) => file.path !== SELF)
+const OTHERS = FILES.filter((f) => f.path !== SELF)
+/** What ships to visitors: no tests, no build scripts. */
+const SHIPPED = OTHERS.filter(
+  (f) => !/\.test\.(ts|tsx)$/.test(f.path) && !/(^|\/)test\//.test(f.path) && !f.path.startsWith('scripts/'),
+)
 
 function hits(files: ScannedFile[], match: (line: string) => string | null): string[] {
   const found: string[] = []
   for (const file of files) {
-    file.lines.forEach((line, index) => {
+    file.lines.forEach((line, i) => {
       const label = match(line)
-      if (label !== null) found.push(`${file.path}:${index + 1}: ${label} in ${line.trim()}`)
+      if (label !== null) found.push(`${file.path}:${i + 1}: ${label} in ${line.trim().slice(0, 160)}`)
     })
   }
   return found
 }
 
-/**
- * Assembled from halves so the audit never writes the words it bans. The
- * shipped copy rules list every one of these.
- */
-const BANNED_WORDS: string[] = [
-  ['insur', 'ance'],
-  ['insur', 'ed'],
-  ['insur', 'e'],
-  ['cover', 'age'],
-  ['cover', 'ed'],
-  ['protec', 'tion'],
-  ['protec', 't'],
-  ['veri', 'fied'],
-  ['veri', 'fy'],
-  ['veri', 'fication'],
-  ['background ', 'check'],
-  ['guaran', 'tee'],
-  ['guaran', 'teed'],
-  ['vet', 'ted'],
-  ['scree', 'ned'],
-  ['trus', 'ted'],
-  ['certi', 'fied'],
-  ['licen', 'sed'],
-  ['peace of ', 'mind'],
-].map((parts) => parts.join(''))
+/** Assembled from halves so this file never writes the words it bans. */
+const j = (parts: string[][]) => parts.map((p) => p.join(''))
+
+const BANNED_CLAIMS = j([
+  ['insur', 'ance'], ['insur', 'ed'], ['insur', 'e'], ['cover', 'age'], ['cover', 'ed'],
+  ['protec', 'tion'], ['protec', 't'], ['veri', 'fied'], ['veri', 'fy'], ['veri', 'fication'],
+  ['background ', 'check'], ['guaran', 'tee'], ['vet', 'ted'], ['scree', 'ned'], ['trus', 'ted'],
+  ['certi', 'fied'], ['licen', 'sed'], ['peace of ', 'mind'],
+])
+
+/** The old marketplace, and anything never on the site. */
+const BANNED_OLD = j([
+  ['peer-to-', 'peer'], ['peer to ', 'peer'], ['market', 'place'], ['sample ', 'listing'], ['your neigh', 'bors'],
+  ['host your ', 'car'], ['list your ', 'car'], ['golf ', 'cart'], ['commis', 'sion'], ['coming soon to the ', 'app store'],
+  ['google ', 'play'], ['convert', 'ible'], ['years in ', 'business'], ['award', '-winning'], ['open ', '24/7'],
+  ['free ', 'delivery'], ['we ', 'deliver'],
+])
+
+/** Other rental platforms and companies. Never named, not even in reviews or data. */
+const BANNED_PLATFORMS = j([
+  ['tu', 'ro'], ['get', 'around'], ['hyre', 'car'], ['zip', 'car'], ['her', 'tz'], ['av', 'is '],
+  ['enter', 'prise rent'], ['ala', 'mo rent'], ['six', 't '], ['thrif', 'ty'], ['fox rent', ' a car'],
+  ['kay', 'ak'], ['expe', 'dia'], ['price', 'line'], ['air', 'bnb'], ['vr', 'bo'], ['up', 'side car'],
+])
 
 const EM_DASH = String.fromCharCode(0x2014)
 const EN_DASH = String.fromCharCode(0x2013)
 
-// Assembled from fragments so the audit's own source carries none of the literals.
-const STORE_TOKENS = [
-  ['apps.apple', '.com'],
-  ['play.google', '.com'],
-  ['itunes.', 'apple'],
-].map((parts) => parts.join(''))
-const STORE_LINK = /(href|src|action)\s*=\s*["'][^"']*(app ?store|google ?play)/i
-const EMAIL_SHAPED = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/
-const PHONE_SHAPED = /\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}/
+const word = (w: string) => new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i')
 
 describe('the scan itself', () => {
   it('reaches the files that ship', () => {
-    const paths = FILES.map((file) => file.path)
-    expect(paths).toContain('src/site.config.ts')
-    expect(paths).toContain('src/data/fleet.ts')
-    expect(paths).toContain('src/App.tsx')
-    expect(paths).toContain('src/index.css')
-    expect(paths).toContain('index.html')
-    expect(paths).toContain('netlify.toml')
-    expect(paths).toContain('public/robots.txt')
-    expect(paths).toContain(SELF)
-    expect(paths.length).toBeGreaterThanOrEqual(30)
-    expect(paths.filter((path) => isBinary(path))).toEqual([])
-  })
-
-  it('reads real lines, not empty files', () => {
-    const config = FILES.find((file) => file.path === 'src/site.config.ts')
-    expect(config).toBeDefined()
-    expect(config ? config.lines.length : 0).toBeGreaterThan(20)
-    expect(FILES.every((file) => file.lines.length > 0)).toBe(true)
-    const totalLines = FILES.reduce((sum, file) => sum + file.lines.length, 0)
-    expect(totalLines).toBeGreaterThan(2000)
+    const paths = FILES.map((f) => f.path)
+    for (const p of ['src/site.config.ts', 'src/data/fleet.ts', 'src/data/reviews.ts', 'src/App.tsx', 'index.html', 'netlify.toml', 'public/robots.txt', SELF]) {
+      expect(paths).toContain(p)
+    }
+    expect(FILES.every((f) => f.lines.length > 0)).toBe(true)
   })
 })
 
 describe('claim language', () => {
-  it('says none of the words this product is not allowed to say', () => {
-    expect(BANNED_WORDS.length).toBe(19)
-    const found = hits(FILES, (line) => {
+  it('says none of the banned claim words', () => {
+    expect(BANNED_CLAIMS.length).toBe(18)
+    const found = hits(OTHERS, (line) => {
       const lower = line.toLowerCase()
-      const word = BANNED_WORDS.find((candidate) => lower.indexOf(candidate) !== -1)
-      return word ? `banned word "${word}"` : null
+      const w = BANNED_CLAIMS.find((c) => lower.indexOf(c) !== -1)
+      return w ? `banned word "${w}"` : null
+    })
+    expect(found).toEqual([])
+  })
+
+  it('carries none of the old marketplace phrases', () => {
+    const found = hits(OTHERS, (line) => {
+      const lower = line.toLowerCase()
+      const w = BANNED_OLD.find((c) => lower.indexOf(c) !== -1)
+      return w ? `old phrase "${w}"` : null
+    })
+    expect(found).toEqual([])
+  })
+
+  it('names no other rental platform', () => {
+    const found = hits(OTHERS, (line) => {
+      const w = BANNED_PLATFORMS.find((c) => word(c).test(line))
+      return w ? `platform name "${w.trim()}"` : null
     })
     expect(found).toEqual([])
   })
 })
 
 describe('dashes', () => {
-  it('uses no em dash anywhere', () => {
-    expect(hits(FILES, (line) => (line.indexOf(EM_DASH) !== -1 ? 'em dash' : null))).toEqual([])
-  })
-
-  it('uses no en dash anywhere', () => {
-    expect(hits(FILES, (line) => (line.indexOf(EN_DASH) !== -1 ? 'en dash' : null))).toEqual([])
-  })
-})
-
-describe('app store references', () => {
-  it('links to no store', () => {
-    const found = hits(OTHERS, (line) => {
-      const lower = line.toLowerCase()
-      const token = STORE_TOKENS.find((candidate) => lower.indexOf(candidate) !== -1)
-      return token ? `store link "${token}"` : null
-    })
-    expect(found).toEqual([])
-  })
-
-  it('hangs no store name off an href', () => {
-    expect(hits(OTHERS, (line) => (STORE_LINK.test(line) ? 'store href' : null))).toEqual([])
+  it('uses no em dash and no en dash anywhere', () => {
+    expect(hits(FILES, (l) => (l.indexOf(EM_DASH) !== -1 ? 'em dash' : null))).toEqual([])
+    expect(hits(FILES, (l) => (l.indexOf(EN_DASH) !== -1 ? 'en dash' : null))).toEqual([])
   })
 })
 
 describe('contact details', () => {
-  it('publishes no email address', () => {
-    expect(hits(OTHERS, (line) => (EMAIL_SHAPED.test(line) ? 'email shaped' : null))).toEqual([])
-  })
+  const allowedPhones = new Set<string>(PHONES.flatMap((p) => [p.display, p.e164]))
+  const PHONE_SHAPED = /\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}/g
+  const E164_SHAPED = /\+1\d{10}\b/g
+  const EMAIL_SHAPED = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 
-  it('publishes no phone number', () => {
-    expect(hits(OTHERS, (line) => (PHONE_SHAPED.test(line) ? 'phone shaped' : null))).toEqual([])
-  })
-})
-
-describe('the city list', () => {
-  it('is the thirteen Emerald Coast stops, in order', () => {
-    expect([...CITIES]).toEqual([
-      'Pensacola',
-      'Gulf Breeze',
-      'Niceville',
-      'Crestview',
-      'Mary Esther',
-      'Fort Walton',
-      'Shalimar',
-      'Valparaiso',
-      'Destin',
-      'Freeport',
-      'Sandestin',
-      'Santa Rosa',
-      'Panama City',
-    ])
-    expect(CITIES).toHaveLength(13)
-  })
-})
-
-describe('the sample fleet', () => {
-  const inClass = (name: string) =>
-    SAMPLE_FLEET.filter((listing) => listing.vehicleClass === name)
-
-  it('is twelve sample records', () => {
-    expect(SAMPLE_FLEET).toHaveLength(12)
-    for (const listing of SAMPLE_FLEET) {
-      expect(listing.source).toBe('sample')
-    }
-  })
-
-  it('holds four gas sedans between $41 and $52', () => {
-    const sedans = inClass('Car').filter((listing) => listing.fuel === 'Gas')
-    expect(sedans).toHaveLength(4)
-    for (const listing of sedans) {
-      expect(listing.pricePerDay).toBeGreaterThanOrEqual(41)
-      expect(listing.pricePerDay).toBeLessThanOrEqual(52)
-    }
-  })
-
-  it('holds one hybrid car at $55', () => {
-    const hybrids = SAMPLE_FLEET.filter((listing) => listing.fuel === 'Hybrid')
-    expect(hybrids).toHaveLength(1)
-    expect(hybrids[0].vehicleClass).toBe('Car')
-    expect(hybrids[0].pricePerDay).toBe(55)
-  })
-
-  it('holds two SUVs between $62 and $72', () => {
-    const suvs = inClass('SUV')
-    expect(suvs).toHaveLength(2)
-    expect(suvs.map((listing) => listing.pricePerDay).sort((a, b) => a - b)).toEqual([62, 72])
-  })
-
-  it('holds one truck at $74, one van at $65, and one convertible at $89', () => {
-    expect(inClass('Truck').map((listing) => listing.pricePerDay)).toEqual([74])
-    expect(inClass('Van').map((listing) => listing.pricePerDay)).toEqual([65])
-    expect(inClass('Convertible').map((listing) => listing.pricePerDay)).toEqual([89])
-  })
-
-  it('holds two golf carts between $34 and $39', () => {
-    const carts = inClass('Golf cart')
-    expect(carts).toHaveLength(2)
-    expect(carts.map((listing) => listing.pricePerDay).sort((a, b) => a - b)).toEqual([34, 39])
-  })
-
-  it('gives every listing a line and a host first name', () => {
-    for (const listing of SAMPLE_FLEET) {
-      expect(listing.blurb.trim().length).toBeGreaterThan(0)
-      expect(listing.hostName.trim().length).toBeGreaterThan(0)
-      expect(listing.hostName.indexOf(' ')).toBe(-1)
-      expect(CITIES.indexOf(listing.city)).toBeGreaterThanOrEqual(0)
-    }
-  })
-})
-
-/** The two files whose job is to search for these words are not themselves UI. */
-const SHIPPED = OTHERS.filter((file) => file.path !== 'scripts/audit.sh')
-
-function joined(files: ScannedFile[]): string {
-  return files.map((file) => file.lines.join('\n')).join('\n')
-}
-
-describe('store names', () => {
-  // A bordered pill reading "App Store" is a store badge in everything but file
-  // format, so the names are allowed only inside the coming-soon sentence.
-  it('names a store only inside the coming soon line', () => {
-    const stray = hits(SHIPPED, (line) => {
-      const lower = line.toLowerCase()
-      const names = ['app store', 'google play']
-      const named = names.find((name) => lower.indexOf(name) !== -1)
-      if (!named) return null
-      if (line.indexOf(siteConfig.comingSoon) !== -1) return null
-      if (lower.indexOf('comingsoon') !== -1) return null
-      return `bare store name "${named}"`
+  it('publishes no phone number but the two in site.config.ts', () => {
+    const found = hits(SHIPPED, (line) => {
+      const all = [...(line.match(PHONE_SHAPED) ?? []), ...(line.match(E164_SHAPED) ?? [])]
+      const bad = all.find((p) => !allowedPhones.has(p.trim()))
+      return bad ? `phone "${bad}"` : null
     })
-    expect(stray).toEqual([])
+    expect(found).toEqual([])
   })
 
-  it('still says the coming soon line somewhere', () => {
-    expect(joined(SHIPPED)).toContain(siteConfig.comingSoon)
+  it('publishes no email address but the one in site.config.ts', () => {
+    const found = hits(SHIPPED, (line) => {
+      const bad = (line.match(EMAIL_SHAPED) ?? []).find((e) => e !== EMAIL)
+      return bad ? `email "${bad}"` : null
+    })
+    expect(found).toEqual([])
+  })
+
+  it('types each contact detail only in site.config.ts', () => {
+    const found = hits(
+      SHIPPED.filter((f) => f.path !== 'src/site.config.ts'),
+      (line) => {
+        const typed = [EMAIL, ...PHONES.flatMap((p) => [p.display, p.e164])].find((c) => line.indexOf(c) !== -1)
+        return typed ? `inline contact "${typed}"` : null
+      },
+    )
+    expect(found).toEqual([])
+  })
+
+  it('puts no house number on Palm Street', () => {
+    expect(hits(OTHERS, (l) => (/\d+\s+palm\s+st/i.test(l) ? 'Palm Street address' : null))).toEqual([])
   })
 })
 
-describe('honest labels', () => {
-  it('keeps the sample host suffix off a listing the user published', () => {
-    const rendering = SHIPPED.filter((file) =>
-      file.lines.some((line) => line.indexOf('- sample host') !== -1),
-    )
-    expect(rendering.length, 'no file renders the sample host suffix').toBeGreaterThan(0)
-    for (const file of rendering) {
-      const text = file.lines.join('\n')
-      expect(
-        text.indexOf('isUserListing') !== -1 || text.indexOf("source === 'sample'") !== -1,
-        `${file.path} renders "- sample host" without checking the listing source`,
-      ).toBe(true)
-    }
+describe('the preview switch', () => {
+  const toml = readFileSync(`${ROOT}/netlify.toml`, 'utf8')
+  const noindexHeader = /X-Robots-Tag\s*=\s*"noindex, nofollow"/.test(toml)
+
+  it('agrees with the noindex header in netlify.toml', () => {
+    expect(noindexHeader).toBe(siteConfig.preview)
   })
 
-  it('phrases the host payout the way the founders asked', () => {
-    expect(joined(SHIPPED)).toContain('You set the price, you keep the earnings.')
+  it('sends the header on every path when on', () => {
+    if (!siteConfig.preview) return
+    expect(toml).toMatch(/for = "\/\*"\s*\n\s*\[headers\.values\]\s*\n\s*X-Robots-Tag = "noindex, nofollow"/)
   })
 
-  it('never puts a percentage next to the payout', () => {
-    const payout = hits(SHIPPED, (line) =>
-      /keep the earnings/.test(line) && /\d\s*%/.test(line) ? 'percentage beside the payout' : null,
+  it('leaves robots.txt open', () => {
+    const robots = readFileSync(`${ROOT}/public/robots.txt`, 'utf8')
+    expect(robots).toMatch(/Allow: \//)
+    expect(robots).not.toMatch(/Disallow: \/\s*$/m)
+  })
+})
+
+describe('the API is not swallowed by the SPA fallback', () => {
+  it('serves /api/* from the function path, and nothing redirects /api', () => {
+    const fn = readFileSync(`${ROOT}/netlify/functions/api.mts`, 'utf8')
+    expect(fn).toMatch(/path:\s*['"]\/api\/\*['"]/)
+    const toml = readFileSync(`${ROOT}/netlify.toml`, 'utf8')
+    expect(toml).not.toMatch(/from\s*=\s*"\/api/)
+  })
+})
+
+describe('secrets', () => {
+  it('holds no secret values, only the two variable names', () => {
+    const found = hits(OTHERS, (line) =>
+      /whsec_[A-Za-z0-9]{8,}|sk_(live|test)_[A-Za-z0-9]{8,}|rk_(live|test)_[A-Za-z0-9]{8,}/.test(line) ? 'secret-shaped value' : null,
     )
-    expect(payout).toEqual([])
+    expect(found).toEqual([])
   })
 })

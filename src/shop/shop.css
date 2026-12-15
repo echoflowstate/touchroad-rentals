@@ -1,0 +1,65 @@
+/*
+ * Storefront pieces that utilities cannot say well. Owner: SHOP.
+ * Tokens come from tailwind.config.js; nothing here adds a colour of its own
+ * beyond washes of the token colours.
+ */
+
+/* The hero scrim: the road keeps its light on the right, the words stay legible on the left. */
+.hero-scrim {
+  background:
+    linear-gradient(180deg, rgba(11, 11, 12, 0.72) 0%, rgba(11, 11, 12, 0.35) 38%, rgba(11, 11, 12, 0.55) 70%, rgba(11, 11, 12, 0.92) 100%);
+}
+@media (min-width: 768px) {
+  .hero-scrim {
+    background:
+      linear-gradient(90deg, rgba(11, 11, 12, 0.88) 0%, rgba(11, 11, 12, 0.62) 38%, rgba(11, 11, 12, 0.12) 68%, rgba(11, 11, 12, 0) 100%),
+      linear-gradient(180deg, rgba(11, 11, 12, 0) 70%, rgba(11, 11, 12, 0.85) 100%);
+  }
+}
+
+/* The chosen range: a strip of asphalt with a worn dash along it. */
+.lane-band {
+  background-color: #141416;
+  background-image: repeating-linear-gradient(90deg, rgba(244, 244, 240, 0.6) 0 9px, transparent 9px 16px);
+  background-size: 100% 2px;
+  background-repeat: no-repeat;
+  background-position: 0 calc(100% - 4px);
+}
+/* The range a pointer proposes, before the return is picked. */
+.lane-proposed {
+  background-color: rgba(11, 11, 12, 0.07);
+  background-image: repeating-linear-gradient(90deg, rgba(11, 11, 12, 0.5) 0 9px, transparent 9px 16px);
+}
+
+/* A taken day: struck through, on a faint barricade hatch. */
+.day-taken {
+  background-image: repeating-linear-gradient(135deg, rgba(85, 86, 79, 0.17) 0 2px, transparent 2px 7px);
+}
+
+/* The small yellow diamond on a deal day (DEAL yellow, a black edge). */
+.deal-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: #ffcd00;
+  box-shadow: 0 0 0 1.25px #0b0b0c;
+  transform: rotate(45deg);
+}
+
+/* The gallery strip: no scrollbar, snap to each photo. */
+.snap-strip {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.snap-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* Long reviews are clamped to a few lines until "Read all". */
+.clamp-5 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}

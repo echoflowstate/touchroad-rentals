@@ -1,378 +1,970 @@
+/*
+ * Touch Road Rentals: base, type scale, the sign system, buttons.
+ * Owner: SYSTEM.
+ *
+ * Surfaces set their own ink: any element with bg-asphalt, bg-black or
+ * bg-asphalt-700..900 gets dark-surface ink and a blue-tint focus ring; bg-sand,
+ * bg-sand-50/200 and bg-white get sand ink and a blue focus ring. Buttons, links
+ * and focus rings read these variables, so they adapt to the band they sit on.
+ *
+ * Light: src/world/beam.ts writes --beam-x, --beam-y, --beam-s on <html>;
+ * src/system/light.ts writes --lx, --ly, --ls on each lit sign. The flare on
+ * signs (.lit::after) and the silver type (.silver-lit) read them.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --tab-bar-height: 68px;
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --tab-bar-total: calc(var(--tab-bar-height) + env(safe-area-inset-bottom, 0px));
-    /* Shared easing and duration tokens: every reveal on the site uses these. */
-    --ease-coast: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --dur-quick: 180ms;
-    --dur-base: 260ms;
-    --dur-slow: 420ms;
-    /* A1: the Coast Day overrides this while the Home page is mounted. */
-    --shadow-card: 0 1px 2px rgba(47, 36, 20, 0.04), 0 8px 20px rgba(47, 36, 20, 0.06);
+    --ease-metal: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-road: cubic-bezier(0.33, 1, 0.68, 1);
+    /* Phone tab bar height; 0 from md up. SHOP's request bar sits at bottom: var(--tabbar-h). */
+    --tabbar-h: calc(64px + env(safe-area-inset-bottom, 0px));
+    --header-h: 56px;
+    /* Microprismatic sheeting: a fine triangular lattice, barely there. */
+    --sheeting-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13.856'%3E%3Cpath d='M0 0H8M0 6.928H8M0 0L8 13.856M8 0L0 13.856' stroke='%23fff' stroke-opacity='.075' stroke-width='.5' fill='none'/%3E%3C/svg%3E");
+    --sheeting-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13.856'%3E%3Cpath d='M0 0H8M0 6.928H8M0 0L8 13.856M8 0L0 13.856' stroke='%23000' stroke-opacity='.045' stroke-width='.5' fill='none'/%3E%3C/svg%3E");
+    color-scheme: dark;
+    scroll-padding-top: 1rem;
+  }
+  @media (min-width: 768px) {
+    :root {
+      --tabbar-h: 0px;
+      --header-h: 64px;
+      scroll-padding-top: calc(var(--header-h) + 1rem);
+    }
+  }
+
+  /* Surface tones. */
+  :root,
+  .bg-asphalt,
+  .bg-black,
+  .bg-asphalt-900,
+  .bg-asphalt-800,
+  .bg-asphalt-700,
+  .tone-dark {
+    --ink: theme('colors.line.DEFAULT');
+    --ink-2: theme('colors.silver.DEFAULT');
+    --ring: theme('colors.blue.tint');
+    --ring-lift: 35%;
+    --link: theme('colors.blue.tint');
+    --hover: rgba(244, 244, 240, 0.08);
+    --rule: theme('colors.asphalt.600');
+  }
+  .bg-sand,
+  .bg-sand-50,
+  .bg-sand-200,
+  .bg-white,
+  .bg-sign-white,
+  .tone-light {
+    --ink: theme('colors.asphalt.DEFAULT');
+    --ink-2: theme('colors.sand.ink');
+    --ring: theme('colors.blue.DEFAULT');
+    --ring-lift: 0%;
+    --link: theme('colors.blue.DEFAULT');
+    --hover: rgba(11, 11, 12, 0.06);
+    --rule: theme('colors.sand.300');
+    color-scheme: light;
+  }
+  .bg-sign-green,
+  .sign-green {
+    --ring: #ffffff;
+    --ring-lift: 0%;
+    --link: #ffffff;
   }
 
   html {
+    background: theme('colors.asphalt.DEFAULT');
+    color: theme('colors.line.DEFAULT');
     -webkit-text-size-adjust: 100%;
-  }
-
-  body {
-    background-color: theme(colors.sand.DEFAULT);
-    color: theme(colors.ink.DEFAULT);
-    font-family: theme(fontFamily.sans);
-    overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    margin: 0;
+    font-family: theme('fontFamily.sans');
+    font-size: 1rem;
+    line-height: 1.55;
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: theme('colors.blue.DEFAULT');
+    color: #ffffff;
   }
 
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: theme(fontFamily.display);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: theme(colors.ink.DEFAULT);
+  /* Visible focus everywhere. On dark the ring brightens with the beam. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
-
-  a {
-    color: inherit;
-    text-decoration: none;
+  @supports (color: color-mix(in srgb, red, blue)) {
+    :focus-visible {
+      outline-color: color-mix(in srgb, var(--ring), #ffffff calc(var(--beam-s, 0) * var(--ring-lift)));
+    }
   }
-
-  :focus {
+  :focus:not(:focus-visible) {
     outline: none;
   }
 
-  :focus-visible {
-    outline: 2px solid theme(colors.emerald.DEFAULT);
-    outline-offset: 2px;
-    border-radius: 6px;
-  }
-
-  ::selection {
-    background-color: rgba(11, 116, 88, 0.18);
-    color: theme(colors.ink.DEFAULT);
-  }
-
-  button,
-  input,
-  select,
-  textarea {
-    font: inherit;
-    color: inherit;
-  }
-
-  img,
-  svg {
-    max-width: 100%;
+  /* Reduced motion: everything still renders, just still. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
-  .card {
-    @apply rounded-3xl border border-line-soft bg-white transition-all duration-300 ease-coast;
-    box-shadow: var(--shadow-card);
+  /* ------------------------------------------------------------------ */
+  /* Layout                                                               */
+  /* ------------------------------------------------------------------ */
+  .wrap {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 76rem;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .wrap {
+      padding-inline: 1.75rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .wrap {
+      padding-inline: 2.5rem;
+    }
+  }
+  /* A section band: the vertical rhythm between asphalt and sand. */
+  .band {
+    padding-block: clamp(3.25rem, 2.25rem + 4vw, 6.5rem);
   }
 
-  .card-flat {
-    @apply rounded-3xl border border-line-soft bg-white;
+  /* ------------------------------------------------------------------ */
+  /* Type scale                                                           */
+  /* ------------------------------------------------------------------ */
+  .t-display {
+    font-family: theme('fontFamily.display');
+    font-weight: 800;
+    font-size: clamp(2.4rem, 1.25rem + 4.72vw, 5.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+  .t-h1 {
+    font-family: theme('fontFamily.display');
+    font-weight: 800;
+    font-size: clamp(2.2rem, 1.4rem + 3.4vw, 4.25rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .t-h2 {
+    font-family: theme('fontFamily.display');
+    font-weight: 800;
+    font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3.25rem);
+    line-height: 1.04;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .t-h3 {
+    font-family: theme('fontFamily.display');
+    font-weight: 700;
+    font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.5rem);
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+  }
+  .t-lede {
+    font-family: theme('fontFamily.sans');
+    font-weight: 400;
+    font-size: clamp(1.075rem, 1rem + 0.35vw, 1.3rem);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .t-body {
+    font-family: theme('fontFamily.sans');
+    font-weight: 400;
+    font-size: 1rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  @media (min-width: 768px) {
+    .t-body {
+      font-size: 1.0625rem;
+    }
+  }
+  .t-small {
+    font-family: theme('fontFamily.sans');
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .t-label {
+    font-family: theme('fontFamily.display');
+    font-weight: 700;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .t-price {
+    font-family: theme('fontFamily.display');
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .ink {
+    color: var(--ink);
+  }
+  .ink-2 {
+    color: var(--ink-2);
   }
 
-  @media (hover: hover) {
-    .card-lift:hover {
-      @apply -translate-y-1 shadow-card-hover;
+  /* Silver type that catches the beam: a fixed radial gradient centred on the
+     beam, clipped to the letters. Lowest stop is silver (8.42 on asphalt). */
+  .silver-lit {
+    color: theme('colors.silver.light');
+  }
+  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    .silver-lit {
+      background-image: radial-gradient(
+        circle 34rem at var(--beam-x, 62vw) var(--beam-y, 38vh),
+        #ffffff 0%,
+        #e6e6e2 16%,
+        #c4c5c0 42%,
+        #a9aaa6 78%
+      );
+      background-attachment: fixed;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
   }
 
-  .btn {
-    @apply relative inline-flex min-h-[44px] items-center justify-center gap-2 overflow-hidden rounded-2xl px-5 text-sm font-semibold transition-all duration-200 ease-coast;
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald focus-visible:ring-offset-2 focus-visible:ring-offset-sand;
-    font-family: theme(fontFamily.display);
-    letter-spacing: -0.01em;
+  /* Text link on any surface. */
+  .link {
+    color: var(--link);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    border-radius: 2px;
+    transition: text-decoration-thickness 150ms var(--ease-metal);
+  }
+  .link:hover {
+    text-decoration-thickness: 2px;
   }
 
-  .btn:active {
-    @apply scale-[0.98];
+  /* ------------------------------------------------------------------ */
+  /* Signs and plates                                                     */
+  /* ------------------------------------------------------------------ */
+  /* Every sign: rounded sheet metal, a legend line set in from the edge
+     (::before), the sheeting lattice, and the beam flare (::after on .lit). */
+  .sign,
+  .plate {
+    position: relative;
+    isolation: isolate;
+    border-radius: var(--r, 0.6rem);
+    font-family: theme('fontFamily.display');
   }
-
-  .btn:disabled {
-    @apply cursor-not-allowed opacity-45;
+  .sign::before,
+  .plate::before {
+    content: '';
+    position: absolute;
+    inset: var(--inset, 4px);
+    border: var(--bw, 2.5px) solid var(--edge, currentColor);
+    border-radius: max(2px, calc(var(--r, 0.6rem) - var(--inset, 4px)));
+    pointer-events: none;
+    z-index: 1;
   }
-
-  .btn-primary {
-    @apply btn bg-emerald text-white hover:bg-emerald-deep;
+  /* The legend and border sit above the flare: ink does not reflect, sheeting does. */
+  .sign > *,
+  .plate > * {
+    position: relative;
+    z-index: 1;
   }
-
-  .btn-ink {
-    @apply btn bg-ink text-white hover:bg-emerald-deep;
-  }
-
-  .btn-ghost {
-    @apply btn border border-line bg-white/70 text-ink hover:bg-white;
-  }
-
-  .btn-coral {
-    @apply btn bg-coral text-ink hover:bg-coral-graphic hover:text-white;
-  }
-
-  .btn-sm {
-    @apply min-h-[44px] gap-1.5 px-3.5 text-[13px];
-  }
-
-  /* E9: a sun-glare band that sweeps the button on hover. */
-  .btn-glare::after {
+  .lit::after {
     content: '';
     position: absolute;
     inset: 0;
+    border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.42) 45%,
-      rgba(255, 198, 92, 0.3) 55%,
-      transparent 100%
-    );
-    width: 45%;
-    transform: translateX(-120%) skewX(-18deg);
-    opacity: 0;
+    background:
+      radial-gradient(
+        circle var(--flare, 9rem) at var(--lx, 50%) var(--ly, -999px),
+        rgba(255, 250, 238, 0.5) 0%,
+        rgba(255, 246, 226, 0.22) 34%,
+        rgba(255, 246, 226, 0) 70%
+      ),
+      radial-gradient(
+        circle calc(var(--flare, 9rem) * 3) at var(--lx, 50%) var(--ly, -999px),
+        rgba(255, 246, 226, 0.16),
+        rgba(255, 246, 226, 0) 70%
+      );
+    mix-blend-mode: screen;
+    opacity: var(--ls, 0);
   }
 
-  @media (hover: hover) {
-    .btn-glare:hover::after {
-      opacity: 1;
-      animation: glare-sweep 720ms ease-out;
-    }
+  /* Green guide sign: white legend and border on highway green. */
+  .sign-green {
+    --edge: #ffffff;
+    background-color: theme('colors.sign.green');
+    background-image:
+      var(--sheeting-light),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0) 42%, rgba(0, 0, 0, 0.12));
+    color: #ffffff;
+    text-shadow: 0 0 calc(var(--ls, 0) * 12px) rgba(255, 255, 255, calc(var(--ls, 0) * 0.4));
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28);
   }
-
-  .chip {
-    @apply relative inline-flex min-h-[44px] items-center justify-center gap-1.5 overflow-hidden rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink transition-all duration-200 ease-spring;
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald focus-visible:ring-offset-2 focus-visible:ring-offset-sand;
-    font-family: theme(fontFamily.display);
-  }
-
-  .chip:active {
-    @apply scale-95;
-  }
-
-  @media (hover: hover) {
-    .chip:hover {
-      @apply border-emerald-soft bg-emerald-tint;
-    }
-  }
-
-  /* E4: the emerald fill sweeps in from the left when a chip turns on. */
-  .chip-active {
-    @apply border-emerald text-white;
-    background-color: theme(colors.emerald.DEFAULT);
-    background-image: linear-gradient(
-      90deg,
-      theme(colors.emerald.deep) 0%,
-      theme(colors.emerald.DEFAULT) 60%
-    );
-    background-size: 220% 100%;
-    background-position: 100% 0;
-    animation: chip-sweep 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  @media (hover: hover) {
-    .chip-active:hover {
-      @apply border-emerald-deep bg-emerald-deep text-white;
-    }
-  }
-
-  .field {
-    @apply h-[48px] w-full rounded-2xl border border-line bg-white px-3.5 text-sm text-ink transition-all duration-200;
-    @apply placeholder:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald focus-visible:ring-offset-2 focus-visible:ring-offset-sand;
-  }
-
-  .field:focus {
-    @apply border-emerald-soft;
-  }
-
-  select.field {
-    @apply appearance-none pr-9;
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%234A6B62' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.75rem center;
-  }
-
-  textarea.field {
-    @apply h-auto min-h-[96px] py-3 leading-relaxed;
-  }
-
-  .label-micro {
-    @apply font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint;
-  }
-
-  .badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide;
-  }
-
-  .badge-sample {
-    @apply badge bg-emerald-tint text-emerald-deep;
-  }
-
-  /* Coral is the accent, and this is one of the few places it is spent. */
-  .badge-yours {
-    @apply badge bg-coral text-ink;
-  }
-
-  .skeleton {
-    @apply animate-shimmer rounded-2xl;
-    background-image: linear-gradient(
-      90deg,
-      #f0e9dc 0%,
-      #fbf7f0 45%,
-      #f0e9dc 90%
-    );
-    background-size: 200% 100%;
-  }
-
-  .sheet-backdrop {
-    @apply fixed inset-0 z-50;
-    background-color: rgba(15, 46, 40, 0.52);
-    backdrop-filter: blur(4px);
-  }
-
-  .sheet-panel {
-    @apply fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-4xl bg-white shadow-sheet;
-    @apply md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-4xl;
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
-  }
-
-  .focusable {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald focus-visible:ring-offset-2 focus-visible:ring-offset-sand;
-  }
-
-  .num {
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum' 1;
-    font-family: theme(fontFamily.display);
-  }
-
-  /* Section grounds. Every boundary between them is a wave, never a hard cut. */
-  .band-sand {
-    background-color: theme(colors.sand.DEFAULT);
-  }
-
-  .band-white {
+  /* White regulatory plate: black legend and border. A faint fall-off from
+     top to bottom so the beam has somewhere to lift it. */
+  .plate-white {
+    --edge: theme('colors.asphalt.DEFAULT');
     background-color: #ffffff;
+    background-image:
+      var(--sheeting-dark),
+      linear-gradient(180deg, #ffffff 0%, #f3f3ef 58%, #e8e8e2 100%);
+    color: theme('colors.asphalt.DEFAULT');
+    box-shadow: 0 0 0 1px rgba(11, 11, 12, 0.18);
+  }
+  /* Black plate with a white legend: fact plates on dark. */
+  .plate-black {
+    --edge: theme('colors.line.DEFAULT');
+    background-color: #000000;
+    background-image:
+      var(--sheeting-light),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+    color: theme('colors.line.DEFAULT');
+    box-shadow: 0 0 0 1px rgba(244, 244, 240, 0.14);
+  }
+  /* Supplemental plaque under a guide sign: smaller, same family. */
+  .plaque {
+    --r: 0.4rem;
+    --inset: 3px;
+    --bw: 1.5px;
   }
 
-  .band-aqua {
-    background-color: theme(colors.emerald.wash);
+  /* Guide sign sizes: legend size, padding, inset border. */
+  .sign-sm {
+    --r: 0.5rem;
+    --inset: 3px;
+    --bw: 2px;
+    --flare: 7rem;
+    padding: 0.6rem 0.95rem 0.55rem;
   }
-
-  .shell {
-    @apply mx-auto w-full max-w-shell px-4 sm:px-6;
+  .sign-md {
+    --r: 0.65rem;
+    --inset: 4px;
+    --bw: 2.5px;
+    --flare: 9rem;
+    padding: 0.85rem 1.35rem 0.8rem;
   }
-
-  /*
-   * A1: the Home page's band grounds. These are the resting colours; the Coast
-   * Day paints over them as the page is scrolled, and they are what the band
-   * falls back to if the day is not running. The opacity is what lets the sun
-   * show faintly through as it travels.
-   */
-  .day-surface {
-    background-color: rgba(255, 255, 255, 0.85);
+  .sign-lg {
+    --r: 0.85rem;
+    --inset: 6px;
+    --bw: 3px;
+    --flare: 12rem;
+    padding: 1.15rem 1.75rem 1.05rem;
   }
-
-  .day-wash {
-    background-color: rgba(234, 244, 241, 0.84);
+  @media (min-width: 768px) {
+    .sign-lg {
+      --inset: 7px;
+      --bw: 3.5px;
+      padding: 1.35rem 2.25rem 1.25rem;
+    }
   }
-
-  .day-ground {
-    background-color: rgba(247, 242, 233, 0.87);
+  .sign-title {
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.08;
+    text-wrap: balance;
   }
-}
-
-@layer utilities {
-  /* E10: one reveal, driven by the shared tokens above. */
-  .reveal {
-    opacity: 0;
-    transform: translateY(14px);
+  .sign-sm .sign-title {
+    font-size: 1.0625rem;
+  }
+  .sign-md .sign-title {
+    font-size: clamp(1.4rem, 1.15rem + 1vw, 1.95rem);
+  }
+  .sign-lg .sign-title {
+    font-size: clamp(1.95rem, 1.35rem + 2.6vw, 3.4rem);
+    letter-spacing: 0.015em;
+  }
+  .sign-sub {
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    margin-top: 0.3em;
+    opacity: 0.96;
+  }
+  .sign-sm .sign-sub {
+    font-size: 0.8125rem;
+  }
+  .sign-md .sign-sub {
+    font-size: clamp(0.9rem, 0.84rem + 0.25vw, 1.05rem);
+  }
+  .sign-lg .sign-sub {
+    font-size: clamp(1rem, 0.9rem + 0.45vw, 1.3rem);
+  }
+  .sign-arrow {
+    flex: none;
+    fill: currentColor;
+  }
+  .sign-sm .sign-arrow {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+  .sign-md .sign-arrow {
+    width: clamp(1.5rem, 1.25rem + 1vw, 2.1rem);
+    height: clamp(1.5rem, 1.25rem + 1vw, 2.1rem);
+  }
+  .sign-lg .sign-arrow {
+    width: clamp(2.1rem, 1.5rem + 2.4vw, 3.4rem);
+    height: clamp(2.1rem, 1.5rem + 2.4vw, 3.4rem);
+  }
+  a.sign {
     transition:
-      opacity var(--dur-slow) var(--ease-coast),
-      transform var(--dur-slow) var(--ease-coast);
+      transform 120ms var(--ease-metal),
+      filter 150ms var(--ease-metal);
+  }
+  a.sign:hover {
+    filter: brightness(1.08);
+  }
+  a.sign:active {
+    transform: translateY(1px);
+  }
+  a.sign:focus-visible {
+    outline-offset: 3px;
   }
 
-  .reveal-in {
+  /* Exit sign: the EXIT tab sits on the panel's top border, flush right.
+     The tab's legend line runs down to meet the panel's, as on the road. */
+  .exit {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .exit-tab {
+    --r: 0.45rem;
+    --inset: 3px;
+    --bw: 2px;
+    --flare: 4rem;
+    /* Keep the tab's edge shadow off the panel it stands on. */
+    clip-path: inset(-2px -2px 0 -2px);
+    position: relative;
+    z-index: 1;
+    margin-bottom: calc(var(--inset) * -1);
+    border-radius: var(--r) var(--r) 0 0;
+    padding: 0.5rem 0.75rem calc(0.32rem + var(--inset));
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    line-height: 1;
+  }
+  .exit-tab::before {
+    bottom: 0;
+    border-bottom: 0;
+    border-radius: max(2px, calc(var(--r) - var(--inset))) max(2px, calc(var(--r) - var(--inset))) 0 0;
+  }
+  .exit-panel {
+    border-top-right-radius: 0;
+  }
+  .exit-panel::before {
+    border-top-right-radius: 0;
+  }
+
+  /* Plates (price, fee, fact, marker). */
+  .plate {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    line-height: 1;
+  }
+  .plate-label {
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    line-height: 1.05;
+  }
+  .plate-amount {
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 0.92;
+  }
+  .plate-was {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: theme('colors.sand.ink');
+    line-height: 1;
+  }
+  .plate-was s {
+    text-decoration-thickness: 0.12em;
+    text-decoration-color: theme('colors.asphalt.DEFAULT');
+  }
+  .plate-foot {
+    font-family: theme('fontFamily.sans');
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.2;
+    color: theme('colors.sand.ink');
+  }
+  .plate-black .plate-was,
+  .plate-black .plate-foot {
+    color: theme('colors.silver.DEFAULT');
+  }
+  /* A raised, smaller dollar sign and cents, as on price signs. */
+  .plate .odo-sym-dollar {
+    font-size: 0.5em;
+    align-self: flex-start;
+    margin-top: 0.1em;
+    margin-right: 0.04em;
+  }
+  .plate .odo-cents {
+    font-size: 0.5em;
+    align-self: flex-start;
+    margin-top: 0.1em;
+  }
+
+  .plate-xs {
+    --r: 0.3rem;
+    --inset: 2px;
+    --bw: 1.25px;
+    --flare: 4rem;
+    min-width: 3.25rem;
+    padding: 0.3rem 0.4rem 0.32rem;
+    gap: 0.16rem;
+  }
+  .plate-xs .plate-label {
+    font-size: 0.5625rem;
+    letter-spacing: 0.06em;
+  }
+  .plate-xs .plate-amount {
+    font-size: 1.15rem;
+  }
+  .plate-xs .plate-was {
+    font-size: 0.625rem;
+  }
+  .plate-xs .plate-foot {
+    font-size: 0.5625rem;
+  }
+  .plate-sm {
+    --r: 0.4rem;
+    --inset: 3px;
+    --bw: 1.5px;
+    --flare: 6rem;
+    min-width: 4.75rem;
+    padding: 0.5rem 0.6rem 0.5rem;
+    gap: 0.28rem;
+  }
+  .plate-sm .plate-label {
+    font-size: 0.625rem;
+  }
+  .plate-sm .plate-amount {
+    font-size: 1.75rem;
+  }
+  .plate-sm .plate-was {
+    font-size: 0.75rem;
+  }
+  .plate-sm .plate-foot {
+    font-size: 0.6875rem;
+  }
+  .plate-md {
+    --r: 0.5rem;
+    --inset: 4px;
+    --bw: 2px;
+    --flare: 8rem;
+    min-width: 7rem;
+    padding: 0.8rem 0.9rem 0.75rem;
+    gap: 0.4rem;
+  }
+  .plate-md .plate-label {
+    font-size: 0.75rem;
+  }
+  .plate-md .plate-amount {
+    font-size: 2.75rem;
+  }
+  .plate-md .plate-was {
+    font-size: 0.95rem;
+  }
+  .plate-md .plate-foot {
+    font-size: 0.8125rem;
+  }
+  .plate-lg {
+    --r: 0.65rem;
+    --inset: 5px;
+    --bw: 2.5px;
+    --flare: 11rem;
+    min-width: 9.5rem;
+    padding: 1.05rem 1.2rem 1rem;
+    gap: 0.5rem;
+  }
+  .plate-lg .plate-label {
+    font-size: 0.875rem;
+  }
+  .plate-lg .plate-amount {
+    font-size: clamp(3.25rem, 2.6rem + 2.6vw, 4.75rem);
+  }
+  .plate-lg .plate-was {
+    font-size: 1.1rem;
+  }
+  .plate-lg .plate-foot {
+    font-size: 0.9375rem;
+  }
+
+  /* Fact plate: SEATS 6. Label over value, a small regulatory plate. */
+  .plate-fact {
+    --r: 0.35rem;
+    --inset: 2.5px;
+    --bw: 1.25px;
+    --flare: 4rem;
+    min-width: 3.1rem;
+    padding: 0.36rem 0.5rem 0.38rem;
+    gap: 0.2rem;
+  }
+  .plate-fact .plate-label {
+    font-size: 0.5625rem;
+    letter-spacing: 0.1em;
+  }
+  .plate-fact .plate-amount {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+
+  /* Marker plate: a square route-marker plate with a numeral. */
+  .plate-marker {
+    --flare: 4rem;
+    justify-content: center;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    aspect-ratio: 1;
+  }
+  .plate-marker.marker-sm {
+    --r: 0.3rem;
+    --inset: 2px;
+    --bw: 1.5px;
+    width: 1.75rem;
+    font-size: 0.9375rem;
+  }
+  .plate-marker.marker-md {
+    --r: 0.42rem;
+    --inset: 3px;
+    --bw: 2px;
+    width: 2.6rem;
+    font-size: 1.35rem;
+  }
+  .plate-marker.marker-lg {
+    --r: 0.55rem;
+    --inset: 4px;
+    --bw: 2.5px;
+    width: 3.5rem;
+    font-size: 1.85rem;
+  }
+
+  /* Deal diamond: drawn in SVG; the wrapper clips the flare to the diamond. */
+  .diamond {
+    position: relative;
+    isolation: isolate;
+    display: inline-block;
+    flex: none;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    --flare: 5rem;
+  }
+  .diamond::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background-image: var(--sheeting-dark);
+    pointer-events: none;
+  }
+  .diamond svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Odometer                                                             */
+  /* ------------------------------------------------------------------ */
+  .odo-face {
+    display: inline-flex;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .plate .odo-face {
+    align-items: flex-start;
+  }
+  .odo-cell {
+    position: relative;
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: baseline;
+  }
+  .odo-ghost {
+    visibility: hidden;
+  }
+  .odo-strip {
+    position: absolute;
+    inset: 0 0 auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: transform 280ms var(--ease-metal);
+  }
+  /* Room between the drum's digits so a neighbour never shows in the window. */
+  .odo-strip > span {
+    padding-bottom: 0.6em;
+  }
+  .odo-still .odo-strip {
+    transition: none;
+  }
+  .odo-new {
+    animation: odo-settle 200ms var(--ease-metal) both;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sheet                                                                */
+  /* ------------------------------------------------------------------ */
+  .sheet-panel {
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
+  @media (min-width: 768px) {
+    .sheet-panel {
+      max-height: 88vh;
+      max-height: 88dvh;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Lane line (Steps): from each marker plate's centre to the next one's. */
+  /* Phones: down the left. md up: across the top.                        */
+  /* ------------------------------------------------------------------ */
+  .steps-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.6rem 1fr;
+    align-content: start;
+    column-gap: 1.25rem;
+  }
+  .steps-lane {
+    --lane-w: 4px;
+    --paint: rgba(244, 244, 240, 0.92);
+    position: absolute;
+    z-index: 0;
+    left: calc(1.3rem - var(--lane-w) / 2);
+    top: 1.3rem;
+    width: var(--lane-w);
+    height: calc(100% + 2.25rem);
+    transform-origin: top;
+    transform: scaleY(0);
+    transition: transform 700ms var(--ease-road);
+  }
+  .steps-lane[data-drawn] {
+    transform: none;
+  }
+  /* On sand the line runs on a strip of road. */
+  .steps-lane-road {
+    --lane-w: 14px;
+    border-radius: 3px;
+    background-color: theme('colors.asphalt.DEFAULT');
+    background-image: var(--sheeting-light);
+  }
+  .steps-dash {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 4px;
+    margin-left: -2px;
+    background: repeating-linear-gradient(180deg, var(--paint) 0 24px, transparent 24px 42px);
+    /* The first dash starts clear of the plate. */
+    background-position: 0 calc(1.3rem + 8px);
+  }
+  @media (min-width: 768px) {
+    .steps-item {
+      grid-template-columns: 1fr;
+    }
+    .steps-lane {
+      left: 1.3rem;
+      top: calc(1.3rem - var(--lane-w) / 2);
+      width: calc(100% + 2rem);
+      height: var(--lane-w);
+      transform-origin: left;
+      transform: scaleX(0);
+    }
+    .steps-lane[data-drawn] {
+      transform: none;
+    }
+    .steps-dash {
+      top: 50%;
+      bottom: auto;
+      left: 0;
+      right: 0;
+      width: auto;
+      height: 4px;
+      margin: -2px 0 0;
+      background: repeating-linear-gradient(90deg, var(--paint) 0 30px, transparent 30px 54px);
+      background-position: calc(1.3rem + 10px) 0;
+    }
+  }
+
+  /* Dusk: a deep blue sky wash over asphalt, the last orange light low on the horizon. */
+  .dusk {
+    position: relative;
+    background-image:
+      linear-gradient(180deg, rgba(16, 22, 78, 0.7) 0%, rgba(16, 22, 78, 0.25) 45%, rgba(11, 11, 12, 0) 80%),
+      radial-gradient(70% 90% at 72% 100%, rgba(255, 122, 47, 0.12), rgba(255, 122, 47, 0) 62%);
+  }
+  .dusk::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255, 122, 47, 0) 0%, rgba(255, 122, 47, 0.45) 62%, rgba(255, 122, 47, 0) 100%);
+    pointer-events: none;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Buttons                                                              */
+  /* ------------------------------------------------------------------ */
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55em;
+    min-height: 44px;
+    border-radius: 0.6rem;
+    font-family: theme('fontFamily.display');
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    text-align: center;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition:
+      background-color 150ms var(--ease-metal),
+      border-color 150ms var(--ease-metal),
+      color 150ms var(--ease-metal),
+      box-shadow 150ms var(--ease-metal),
+      transform 80ms var(--ease-metal);
+  }
+  .btn:active:not(:disabled):not([aria-disabled='true']) {
+    transform: translateY(1px);
+  }
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .btn[aria-busy='true'] {
+    cursor: progress;
     opacity: 1;
-    transform: translateY(0);
+  }
+  .btn-sm {
+    padding: 0.55rem 1rem;
+    font-size: 0.9375rem;
+  }
+  .btn-md {
+    min-height: 48px;
+    padding: 0.7rem 1.35rem;
+    font-size: 1.0625rem;
+  }
+  .btn-lg {
+    min-height: 56px;
+    padding: 0.85rem 1.75rem;
+    font-size: 1.1875rem;
+  }
+  .btn-full {
+    width: 100%;
+  }
+  .btn-primary {
+    background-color: theme('colors.blue.DEFAULT');
+    color: #ffffff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  }
+  .btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: #1415ec;
+  }
+  .btn-primary:active:not(:disabled):not([aria-disabled='true']) {
+    background-color: theme('colors.blue.press');
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+  .btn-secondary {
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+  .btn-secondary:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: var(--hover);
+  }
+  .btn-ghost {
+    color: var(--ink);
+  }
+  .btn-ghost:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: var(--hover);
+  }
+  .btn-sign {
+    background-color: theme('colors.sign.green');
+    background-image: var(--sheeting-light);
+    color: #ffffff;
+    box-shadow:
+      inset 0 0 0 3px theme('colors.sign.green'),
+      inset 0 0 0 5px #ffffff;
+  }
+  .btn-sign:hover:not(:disabled):not([aria-disabled='true']) {
+    filter: brightness(1.08);
+  }
+  .btn-sign:active:not(:disabled):not([aria-disabled='true']) {
+    background-color: theme('colors.sign.greenDeep');
+    box-shadow:
+      inset 0 0 0 3px theme('colors.sign.greenDeep'),
+      inset 0 0 0 5px #ffffff;
+  }
+  /* Busy: a thin bar of light runs along the bottom edge. */
+  .btn[aria-busy='true']::after {
+    content: '';
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    bottom: 6px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, currentColor, transparent);
+    background-size: 50% 100%;
+    background-repeat: no-repeat;
+    animation: btn-busy 900ms linear infinite;
+    opacity: 0.8;
   }
 }
 
-@keyframes toast-drive {
-  0% {
-    transform: translateX(-30px);
+@keyframes btn-busy {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes odo-settle {
+  from {
     opacity: 0;
+    transform: translateY(-0.12em);
   }
-  12% {
+  to {
     opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(calc(100vw - 60px));
-    opacity: 0;
-  }
-}
-
-@keyframes chip-sweep {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: 0 0;
-  }
-}
-
-/*
- * Reduced motion collapses every one of the effects above. The rule is that the
- * page must still render complete and legible, never blank and never mid-state,
- * so the reveal utility is forced to its finished position rather than its start.
- */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-
-  .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  .card-lift:hover {
-    --tw-translate-y: 0 !important;
-    transform: none !important;
-  }
-
-  .chip:active,
-  .btn:active {
-    --tw-scale-x: 1 !important;
-    --tw-scale-y: 1 !important;
-    transform: none !important;
-  }
-
-  .btn-glare:hover::after {
-    animation: none !important;
-    opacity: 0 !important;
-  }
-
-  .skeleton {
-    animation: none;
-    background: #f0e9dc;
+    transform: none;
   }
 }

@@ -1,202 +1,269 @@
-import type { Listing } from '../types'
-
 /**
- * Twelve seeded vehicles. Budget-first and coastal-real: every one of these is
- * a demonstration record, badged "Sample listing" wherever it renders.
- * Host names are first names only, and no listing makes a claim about
- * condition, upkeep, or anything the preview cannot stand behind.
+ * The five cars. Locked facts: change them here and nowhere else.
+ *
+ * Prices and deposits are starting values. The owner changes the live ones in
+ * the owner app; these are what the bundle paints with before live state lands.
  */
-export const SAMPLE_FLEET: Listing[] = [
+import type { AddOnId, CarClass, CarId, CarSettings, DepositAmount } from '../shared/types'
+
+export interface Car {
+  id: CarId
+  year: number
+  make: string
+  model: string
+  /** '2024 Ford Explorer ST-Line' */
+  title: string
+  carClass: CarClass
+  seats: number
+  largeBags: number
+  mpg: number
+  transmission: 'Automatic'
+  fuel: 'Gas'
+  /** Starting base day price, whole dollars. */
+  basePriceDollars: number
+  /** Starting deposit, whole dollars. */
+  depositDollars: DepositAmount
+  /** The one line, as written. */
+  line: string
+  features: readonly string[]
+  /** Add-ons this car offers, in display order. */
+  addOns: readonly AddOnId[]
+  /** Refuel price in whole dollars when offered. */
+  refuelDollars: number | null
+  /**
+   * Average rating and how many ratings. Fixed figures as of 15 Dec 2026.
+   */
+  rating: { average: number; count: number; asOf: '2026-12-15' }
+  /** Photo files in src/assets/cars/<id>/, lead first. See scripts/media.mjs. */
+  photoOrder: readonly string[]
+}
+
+/** Floor default: 45% of the base price. */
+export const FLOOR_DEFAULT_PCT = 45
+
+const EXPLORER_FEATURES = [
+  'Adaptive cruise control',
+  'Backup camera',
+  'Blind spot warning',
+  'Brake assist',
+  'Lane departure warning',
+  'Lane keeping assist',
+  'Apple CarPlay',
+  'Android Auto',
+  'Bluetooth',
+  'USB charger',
+  'USB input',
+  'GPS',
+  'Keyless entry',
+  'Heated seats',
+] as const
+
+const COMMON_ADD_ONS = ['cooler-38', 'cooler-12', 'booster-black', 'booster-pink'] as const
+
+// Ratings below are fixed figures as of 15 Dec 2026.
+export const FLEET: readonly Car[] = [
   {
-    id: 'sample-corolla-pensacola',
-    year: 2019,
-    make: 'Toyota',
-    model: 'Corolla',
-    vehicleClass: 'Car',
-    seats: 5,
-    transmission: 'Automatic',
-    fuel: 'Gas',
-    city: 'Pensacola',
-    pricePerDay: 44,
-    blurb: 'Small sedan that sips gas on the drive down Scenic Highway.',
-    hostName: 'Marisol',
-    source: 'sample',
-    createdAt: 1_708_000_000_000,
-  },
-  {
-    id: 'sample-civic-fortwalton',
-    year: 2018,
-    make: 'Honda',
-    model: 'Civic',
-    vehicleClass: 'Car',
-    seats: 5,
-    transmission: 'Automatic',
-    fuel: 'Gas',
-    city: 'Fort Walton',
-    pricePerDay: 47,
-    blurb: 'Daily driver with a trunk that swallows two beach chairs.',
-    hostName: 'Danny',
-    source: 'sample',
-    createdAt: 1_708_100_000_000,
-  },
-  {
-    id: 'sample-sentra-crestview',
-    year: 2020,
-    make: 'Nissan',
-    model: 'Sentra',
-    vehicleClass: 'Car',
-    seats: 5,
-    transmission: 'Automatic',
-    fuel: 'Gas',
-    city: 'Crestview',
-    pricePerDay: 41,
-    blurb: 'Cheapest sedan on the board and it runs the highway fine.',
-    hostName: 'Tasha',
-    source: 'sample',
-    createdAt: 1_708_200_000_000,
-  },
-  {
-    id: 'sample-elantra-panamacity',
-    year: 2017,
-    make: 'Hyundai',
-    model: 'Elantra',
-    vehicleClass: 'Car',
-    seats: 5,
-    transmission: 'Manual',
-    fuel: 'Gas',
-    city: 'Panama City',
-    pricePerDay: 52,
-    blurb: 'Stick shift, so bring a driver who likes three pedals.',
-    hostName: 'Reggie',
-    source: 'sample',
-    createdAt: 1_708_300_000_000,
-  },
-  {
-    id: 'sample-prius-niceville',
-    year: 2016,
-    make: 'Toyota',
-    model: 'Prius',
-    vehicleClass: 'Car',
-    seats: 5,
-    transmission: 'Automatic',
-    fuel: 'Hybrid',
-    city: 'Niceville',
-    pricePerDay: 55,
-    blurb: 'Hybrid that makes a week of back-and-forth to Destin cheap.',
-    hostName: 'Priya',
-    source: 'sample',
-    createdAt: 1_708_400_000_000,
-  },
-  {
-    id: 'sample-escape-destin',
-    year: 2018,
+    id: 'explorer-2024',
+    year: 2024,
     make: 'Ford',
-    model: 'Escape',
-    vehicleClass: 'SUV',
-    seats: 5,
+    model: 'Explorer ST-Line',
+    title: '2024 Ford Explorer ST-Line',
+    carClass: 'SUV',
+    seats: 6,
+    largeBags: 2,
+    mpg: 24,
     transmission: 'Automatic',
     fuel: 'Gas',
-    city: 'Destin',
-    pricePerDay: 62,
-    blurb: 'Small SUV with room behind the seats for a cooler and boards.',
-    hostName: 'Coleman',
-    source: 'sample',
-    createdAt: 1_708_500_000_000,
+    basePriceDollars: 54,
+    depositDollars: 150,
+    line: 'Three rows and six seats, with heated seats and Apple CarPlay.',
+    features: EXPLORER_FEATURES,
+    addOns: COMMON_ADD_ONS,
+    refuelDollars: null,
+    rating: { average: 4.96, count: 71, asOf: '2026-12-15' },
+    photoOrder: ['2c', '3c'],
   },
   {
-    id: 'sample-traverse-gulfbreeze',
-    year: 2019,
-    make: 'Chevrolet',
-    model: 'Traverse',
-    vehicleClass: 'SUV',
+    id: 'explorer-2025',
+    year: 2025,
+    make: 'Ford',
+    model: 'Explorer ST-Line',
+    title: '2025 Ford Explorer ST-Line',
+    carClass: 'SUV',
     seats: 7,
+    largeBags: 2,
+    mpg: 24,
     transmission: 'Automatic',
     fuel: 'Gas',
-    city: 'Gulf Breeze',
-    pricePerDay: 72,
-    blurb: 'Three rows, so the whole group rides in one vehicle.',
-    hostName: 'Alicia',
-    source: 'sample',
-    createdAt: 1_708_600_000_000,
+    basePriceDollars: 58,
+    depositDollars: 150,
+    line: 'Three rows and seven seats, with massaging front seats.',
+    features: [...EXPLORER_FEATURES, 'Massaging driver and passenger seats'],
+    addOns: COMMON_ADD_ONS,
+    refuelDollars: null,
+    rating: { average: 5.0, count: 78, asOf: '2026-12-15' },
+    photoOrder: ['4d', '8d', '3d', '1d', '5d', '6d', '7d', '2d'],
   },
   {
-    id: 'sample-f150-freeport',
-    year: 2015,
-    make: 'Ford',
-    model: 'F-150',
-    vehicleClass: 'Truck',
-    seats: 5,
-    transmission: 'Automatic',
-    fuel: 'Gas',
-    city: 'Freeport',
-    pricePerDay: 74,
-    blurb: 'Open bed for the kayak, the lumber, or the move across town.',
-    hostName: 'Wyatt',
-    source: 'sample',
-    createdAt: 1_708_700_000_000,
-  },
-  {
-    id: 'sample-caravan-santarosa',
-    year: 2017,
-    make: 'Dodge',
-    model: 'Grand Caravan',
-    vehicleClass: 'Van',
-    seats: 7,
-    transmission: 'Automatic',
-    fuel: 'Gas',
-    city: 'Santa Rosa',
-    pricePerDay: 65,
-    blurb: 'Sliding doors and seats that fold flat for the luggage pile.',
-    hostName: 'Nadine',
-    source: 'sample',
-    createdAt: 1_708_800_000_000,
-  },
-  {
-    id: 'sample-mustang-sandestin',
-    year: 2014,
-    make: 'Ford',
-    model: 'Mustang Convertible',
-    vehicleClass: 'Convertible',
-    seats: 4,
-    transmission: 'Automatic',
-    fuel: 'Gas',
-    city: 'Sandestin',
-    pricePerDay: 89,
-    blurb: 'Top drops for the run along 30A. Back seat is for bags.',
-    hostName: 'Bo',
-    source: 'sample',
-    createdAt: 1_708_900_000_000,
-  },
-  {
-    id: 'sample-clubcar-maryesther',
+    id: 'mustang-2021',
     year: 2021,
-    make: 'Club Car',
-    model: 'Onward',
-    vehicleClass: 'Golf cart',
+    make: 'Ford',
+    model: 'Mustang EcoBoost',
+    title: '2021 Ford Mustang EcoBoost',
+    carClass: 'Car',
     seats: 4,
+    largeBags: 1,
+    mpg: 24,
     transmission: 'Automatic',
-    fuel: 'Electric',
-    city: 'Mary Esther',
-    pricePerDay: 34,
-    blurb: 'Electric cart for short neighborhood hops. Charger included.',
-    hostName: 'Lena',
-    source: 'sample',
-    createdAt: 1_709_000_000_000,
+    fuel: 'Gas',
+    basePriceDollars: 67,
+    depositDollars: 150,
+    line: 'Four seats, automatic, with Apple CarPlay and Android Auto.',
+    features: [
+      'Backup camera',
+      'Blind spot warning',
+      'Brake assist',
+      'Lane departure warning',
+      'Lane keeping assist',
+      'Apple CarPlay',
+      'Android Auto',
+      'Bluetooth',
+      'USB charger',
+      'USB input',
+      'GPS',
+    ],
+    addOns: [...COMMON_ADD_ONS, 'refuel'],
+    refuelDollars: 50,
+    rating: { average: 4.97, count: 144, asOf: '2026-12-15' },
+    photoOrder: ['3g', '1g', '2g', '4g'],
   },
   {
-    id: 'sample-ezgo-shalimar',
-    year: 2022,
-    make: 'E-Z-GO',
-    model: 'Express S4',
-    vehicleClass: 'Golf cart',
-    seats: 4,
+    id: 'mirage-2023',
+    year: 2023,
+    make: 'Mitsubishi',
+    model: 'Mirage G4',
+    title: '2023 Mitsubishi Mirage G4',
+    carClass: 'Car',
+    seats: 5,
+    largeBags: 1,
+    mpg: 38,
     transmission: 'Automatic',
-    fuel: 'Electric',
-    city: 'Shalimar',
-    pricePerDay: 39,
-    blurb: 'Four seats, rear bench folds down into a small cargo deck.',
-    hostName: 'Grady',
-    source: 'sample',
-    createdAt: 1_709_100_000_000,
+    fuel: 'Gas',
+    basePriceDollars: 32,
+    depositDollars: 100,
+    line: 'A small sedan that gets 38 MPG.',
+    features: ['Backup camera', 'Blind spot warning', 'Brake assist', 'AUX input', 'USB charger'],
+    addOns: [...COMMON_ADD_ONS, 'refuel'],
+    refuelDollars: 37,
+    rating: { average: 4.97, count: 104, asOf: '2026-12-15' },
+    photoOrder: ['2f', '1f'],
   },
-]
+  {
+    id: 'gladiator-2023',
+    year: 2023,
+    make: 'Jeep',
+    model: 'Gladiator Sport S',
+    title: '2023 Jeep Gladiator Sport S',
+    carClass: 'Truck',
+    seats: 5,
+    largeBags: 4,
+    mpg: 20,
+    transmission: 'Automatic',
+    fuel: 'Gas',
+    basePriceDollars: 76,
+    depositDollars: 150,
+    line: 'A five-seat Jeep truck with an open bed and all-wheel drive.',
+    features: [
+      'All-wheel drive',
+      'Backup camera',
+      'Blind spot warning',
+      'Brake assist',
+      'Apple CarPlay',
+      'Android Auto',
+      'Bluetooth',
+      'USB charger',
+      'USB input',
+      'Sunroof',
+    ],
+    addOns: [...COMMON_ADD_ONS, 'refuel'],
+    refuelDollars: 55,
+    rating: { average: 4.97, count: 38, asOf: '2026-12-15' },
+    photoOrder: ['1e', '6e', '2e', '3e', '4e', '5e', '7e'],
+  },
+] as const
+
+export const CAR_IDS: readonly CarId[] = FLEET.map((car) => car.id)
+
+export function getCar(id: string): Car | undefined {
+  return FLEET.find((car) => car.id === id)
+}
+
+export function isCarId(id: string): id is CarId {
+  return CAR_IDS.indexOf(id as CarId) !== -1
+}
+
+/** The classes the fleet actually has, in fleet order. Drives the filter chips. */
+export const FLEET_CLASSES: readonly CarClass[] = FLEET.reduce<CarClass[]>(
+  (out, car) => (out.indexOf(car.carClass) === -1 ? [...out, car.carClass] : out),
+  [],
+)
+
+/** Default live settings for a car, from the facts above. */
+export function defaultCarSettings(car: Car): CarSettings {
+  const basePrice = car.basePriceDollars * 100
+  return {
+    basePrice,
+    floor: Math.round((basePrice * FLOOR_DEFAULT_PCT) / 100),
+    deposit: car.depositDollars,
+    paused: false,
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Add-ons                                                              */
+/* ------------------------------------------------------------------ */
+
+export interface AddOn {
+  id: AddOnId
+  name: string
+  /** Whole dollars per trip. For 'refuel' the price is per car (see refuelDollars). */
+  priceDollars: number | null
+  /** One short line, factual. */
+  detail: string | null
+}
+
+export const ADD_ONS: readonly AddOn[] = [
+  { id: 'cooler-38', name: 'Igloo 38-qt cooler with wheels', priceDollars: 25, detail: null },
+  { id: 'cooler-12', name: 'Igloo 12-qt cooler', priceDollars: 20, detail: null },
+  { id: 'booster-black', name: 'Black Chicco booster seat', priceDollars: 25, detail: null },
+  { id: 'booster-pink', name: 'Pink Cosco booster seat', priceDollars: 10, detail: null },
+  {
+    id: 'refuel',
+    name: 'Prepaid refuel',
+    priceDollars: null,
+    detail: 'Return the car at any fuel level.',
+  },
+] as const
+
+export function getAddOn(id: string): AddOn | undefined {
+  return ADD_ONS.find((addOn) => addOn.id === id)
+}
+
+/** Price in cents of an add-on on a given car, or null if the car does not offer it. */
+export function addOnPriceCents(car: Car, id: AddOnId): number | null {
+  if (car.addOns.indexOf(id) === -1) return null
+  if (id === 'refuel') return car.refuelDollars === null ? null : car.refuelDollars * 100
+  const addOn = getAddOn(id)
+  return addOn && addOn.priceDollars !== null ? addOn.priceDollars * 100 : null
+}
+
+/* ------------------------------------------------------------------ */
+/* Rules of the road (every car, as written)                            */
+/* ------------------------------------------------------------------ */
+
+export const ROAD_RULES = [
+  { title: 'No smoking allowed.', body: 'Smoking in any vehicle will result in a $150 fine.' },
+  { title: 'Keep the vehicle tidy.', body: 'Unreasonably dirty vehicles may result in a $150 fine.' },
+  { title: 'Refuel the vehicle.', body: 'Missing fuel may result in an additional fee.' },
+  { title: 'No off-roading.', body: null },
+] as const

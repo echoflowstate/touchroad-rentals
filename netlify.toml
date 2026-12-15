@@ -1,3 +1,11 @@
+# Touch Road Rentals on Netlify.
+#
+# One function serves /api/* (netlify/functions/api.mts, path set in its config),
+# which takes precedence over the SPA fallback below. Storage is Netlify Blobs.
+# Environment variables (set in Netlify, never in the repo):
+#   OWNER_PASSCODE         the owner sign-in passcode
+#   STRIPE_WEBHOOK_SECRET  the Stripe webhook signing secret (whsec_...)
+
 [build]
   command = "npm run build"
   publish = "dist"
@@ -5,12 +13,46 @@
 [build.environment]
   NODE_VERSION = "22"
 
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+[functions]
+  node_bundler = "esbuild"
+
+[dev]
+  framework = "vite"
+  targetPort = 5173
+  port = 8888
+
+# PREVIEW SWITCH: while siteConfig.preview is true this header is on every
+# path. Remove this block when going live (a test checks they agree).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    X-Frame-Options = "DENY"
 
 [[headers]]
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/media/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/owner-sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# SPA fallback. /api/* never reaches it: the function's path wins.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

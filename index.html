@@ -3,73 +3,67 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-
-    <title>Touch Road Rentals - rent for less on the Emerald Coast. Preview.</title>
+    <title>Touch Road Rentals - rent for less on the Emerald Coast</title>
     <meta
       name="description"
-      content="Touch Road Rentals is a preview of a peer-to-peer car rental app for the Emerald Coast. Browse sample listings, price a trip with no booking fees, and try the listing flow."
+      content="Car rental with our own cars, based in Destin, Florida. Pick your dates, see the whole price, and send a request. We confirm every trip with you personally."
     />
-
-    <meta name="theme-color" content="#F7F2E9" />
-    <meta name="color-scheme" content="light" />
-
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-
-    <meta property="og:title" content="Touch Road Rentals - rent for less on the Emerald Coast. Preview." />
+    <meta property="og:title" content="Touch Road Rentals - rent for less on the Emerald Coast" />
     <meta
       property="og:description"
-      content="Touch Road Rentals is a preview of a peer-to-peer car rental app for the Emerald Coast. Browse sample listings, price a trip with no booking fees, and try the listing flow."
+      content="Car rental with our own cars, based in Destin, Florida. Pick your dates, see the whole price, and send a request."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Touch Road Rentals" />
     <meta property="og:image" content="/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Touch Road Rentals preview - rent for less on the Emerald Coast." />
-
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Touch Road Rentals - rent for less on the Emerald Coast. Preview." />
-    <meta
-      name="twitter:description"
-      content="Touch Road Rentals is a preview of a peer-to-peer car rental app for the Emerald Coast. Browse sample listings, price a trip with no booking fees, and try the listing flow."
-    />
-    <meta name="twitter:image" content="/og.png" />
-
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Touch Road" />
-
     <style>
-      html {
-        background: #f7f2e9;
-      }
+      html,
       body {
         margin: 0;
-        background: #f7f2e9;
-        color: #0f2e28;
-        font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-      }
-      #boot-strip {
-        height: 28px;
-        background: #efe7d8;
-      }
-      #boot-noscript {
-        margin: 0;
-        padding: 24px;
-        max-width: 34rem;
+        background: #0b0b0c;
+        color: #f4f4f0;
       }
     </style>
   </head>
   <body>
-    <div id="root"><div id="boot-strip"></div></div>
+    <div id="root"></div>
     <noscript>
-      <p id="boot-noscript">
-        Touch Road Rentals is a browsable preview that needs JavaScript turned on - nothing here is
-        booked and no money moves.
+      <p style="padding: 24px; font-family: system-ui, sans-serif">
+        Touch Road Rentals needs JavaScript to show prices and send a request.
       </p>
     </noscript>
+    <!--
+      Email alert form for Netlify Forms. The browser posts every accepted
+      request here (urlencoded, to "/"). Keep these fields in step with
+      ALERT_FIELDS in src/shared/alert.ts; a test checks they match.
+    -->
+    <form name="booking-request" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="booking-request" />
+      <input name="bot-field" />
+      <input name="subject" />
+      <input name="ref" />
+      <input name="car" />
+      <input name="dates" />
+      <input name="days" />
+      <input name="spot" />
+      <input name="add-ons" />
+      <input name="total" />
+      <input name="deposit" />
+      <input name="pay-rest" />
+      <input name="name" />
+      <input name="mobile" />
+      <input type="email" name="email" />
+      <textarea name="note"></textarea>
+    </form>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
