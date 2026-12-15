@@ -30,7 +30,10 @@ const KEEP_MS = 4000
 
 export interface StageStats {
   step: number
+  /** Mean frame interval of the last judged window, ms. */
   average: number
+  /** Mean main-thread time per frame (update and draw submission), ms. */
+  cpu: number
   frames: number
 }
 
@@ -39,8 +42,10 @@ export interface MountOptions {
   onFirstFrame?: () => void
   /** For the measurement page: frame statistics every judged window. */
   onStats?: (s: StageStats) => void
-  /** Test hook: start at this quality step. */
+  /** Start at this quality step. */
   startStep?: number
+  /** Measurement only: hold the starting step. */
+  lockStep?: boolean
 }
 
 interface Core {
@@ -158,6 +163,7 @@ function run(lease: Lease): () => void {
   let onScreen = true
   let offset = 0
   let offsetVel = 0
+  let cpu = 0
 
   const applySize = () => {
     const w = Math.max(1, host.clientWidth)
@@ -178,9 +184,10 @@ function run(lease: Lease): () => void {
     raf = 0
     if (!running()) return
     raf = requestAnimationFrame(frame)
+    const began = performance.now()
     const dt = last ? now - last : 0
     last = now
-    if (dt > 0) quality.push(dt, now)
+    if (dt > 0 && !opts.lockStep) quality.push(dt, now)
     applySize()
 
     const rect = canvas.getBoundingClientRect()
@@ -200,13 +207,14 @@ function run(lease: Lease): () => void {
       offset,
     })
     world.render(renderer)
+    cpu += (performance.now() - began - cpu) * 0.05
     frames += 1
     if (!shown) {
       shown = true
       canvas.style.opacity = '1'
       opts.onFirstFrame?.()
     }
-    if (opts.onStats && frames % 30 === 0) opts.onStats({ step: quality.step, average: quality.average, frames })
+    if (opts.onStats && frames % 30 === 0) opts.onStats({ step: quality.step, average: quality.average, cpu, frames })
   }
 
   const running = () => onScreen && !document.hidden && !c.lost

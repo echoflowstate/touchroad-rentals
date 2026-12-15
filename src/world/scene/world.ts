@@ -292,9 +292,9 @@ function spread(fine: number, until: number, grow: number, limit: number): numbe
  * sparse toward the horizon. Flat; the vertex shader lifts the sand.
  */
 function groundGeometry(): BufferGeometry {
-  const side = spread(0.14, 9, 1.075, 3000)
+  const side = spread(0.18, 9, 1.09, 3000)
   const xs = [...side.slice(1).reverse().map((x) => -x), ...side].map((x) => x + EYE_X)
-  const ds = spread(0.14, 14, 1.055, 3600).map((d) => d + 0.25)
+  const ds = spread(0.18, 12, 1.07, 3600).map((d) => d + 0.25)
   const cols = xs.length
   const rows = ds.length
   const pos = new Float32Array(cols * rows * 3)

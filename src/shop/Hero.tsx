@@ -28,9 +28,9 @@ export function Hero() {
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-asphalt">
       <RoadStage className="-z-20" />
       <div aria-hidden="true" className="hero-scrim pointer-events-none absolute inset-0 -z-10" />
-      <div className="wrap relative pb-7 pt-5 md:pb-20 md:pt-16 lg:pb-24 lg:pt-20">
+      <div className="wrap relative pb-7 pt-5 md:pb-20 md:pt-16 lg:pb-20 lg:pt-14">
         <div className="max-w-[35rem] lg:max-w-[38rem]">
-          <h1 id="hero-title" className="t-display text-line">
+          <h1 id="hero-title" className="t-display text-line lg:w-[48rem] lg:max-w-[calc(100vw-5rem)] lg:text-[4.75rem]">
             {siteConfig.copy.headline}
           </h1>
           <p className="silver-lit mt-2.5 font-display text-[1.15rem] font-bold leading-snug md:mt-4 md:text-[1.6rem]">

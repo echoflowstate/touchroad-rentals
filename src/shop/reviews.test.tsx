@@ -33,7 +33,7 @@ describe('reviews', () => {
     expect(shownTexts()).toHaveLength(REVIEWS.length - hidden.length)
   })
 
-  it('filters by car and shows that car’s average and count', () => {
+  it('filters by car, with the car average and count', () => {
     renderShop(<ReviewsSection />, freshState())
     const car = getCar('mustang-2021')
     if (!car) throw new Error('No car')
@@ -45,7 +45,7 @@ describe('reviews', () => {
     expect(screen.getByText(`from ${car.rating.count} ratings`)).toBeInTheDocument()
   })
 
-  it('shows only that car’s reviews on its page, hidden ones gone', () => {
+  it('shows only the car reviews on its page, hidden ones gone', () => {
     const state = freshState()
     const own = REVIEWS.filter((r) => r.carId === 'gladiator-2023')
     state.hiddenReviews = [own[0].id]
