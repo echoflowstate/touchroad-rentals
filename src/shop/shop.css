@@ -4,10 +4,58 @@
  * beyond washes of the token colours.
  */
 
-/* The hero scrim: the road keeps its light on the right, the words stay legible on the left. */
+/*
+ * Phones: the windshield. SKY (the headline and the price promise), ROAD (a
+ * clear band, the flexible part), DASH (the trip sign, the cars, the hero line).
+ * The first screen is the small viewport (svh) less the bars: the header and
+ * the preview ribbon above (--hero-above, set by the hero), the tab bar below.
+ * Short screens give the ROAD what is left over the whole trip sign; tall ones
+ * also fit the cars. The ROAD never goes under 110 px or over 300 px.
+ */
+@media (max-width: 767.98px) {
+  .hero-top {
+    --room: calc(100vh - var(--hero-above, 56px) - var(--tabbar-h, 64px));
+    /* The wrap's top padding (12), the sign's margin (8), the compact sign (216), a breath. */
+    --dash: 238px;
+    /* The cars' margin and row, a breath. */
+    --cars: 74px;
+    min-height: max(min(calc(var(--room) - var(--dash)), 290px), calc(var(--room) - var(--dash) - var(--cars)));
+  }
+  @supports (height: 100svh) {
+    .hero-top {
+      --room: calc(100svh - var(--hero-above, 56px) - var(--tabbar-h, 64px));
+    }
+  }
+  .hero-road {
+    flex: 1 1 auto;
+    min-height: 110px;
+    max-height: 300px;
+  }
+  /* Two lines down to 360 wide. */
+  .hero-title {
+    font-size: clamp(2.125rem, 0.25rem + 9.2vw, 2.4rem);
+  }
+  /* The price promise on one line down to 360 wide. */
+  .hero-promise {
+    font-size: clamp(1.0625rem, 9.33vw - 16.6px, 1.15rem);
+  }
+  /* The compact sign: about 216 px tall. */
+  .trip-sign.sign-md {
+    padding: 0.75rem 1rem;
+  }
+}
+
+/* The hero scrim. Phones: dark behind the words, at most 0.12 over the ROAD band, dark again under the sign. */
 .hero-scrim {
-  background:
-    linear-gradient(180deg, rgba(11, 11, 12, 0.72) 0%, rgba(11, 11, 12, 0.35) 38%, rgba(11, 11, 12, 0.55) 70%, rgba(11, 11, 12, 0.92) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(11, 11, 12, 0.7) 0,
+    rgba(11, 11, 12, 0.58) calc(var(--road-top, 160px) - 0.625rem),
+    rgba(11, 11, 12, 0.12) var(--road-top, 160px),
+    rgba(11, 11, 12, 0.12) var(--road-bottom, 320px),
+    rgba(11, 11, 12, 0.6) calc(var(--road-bottom, 320px) + 3.5rem),
+    rgba(11, 11, 12, 0.9) 100%
+  );
 }
 @media (min-width: 768px) {
   .hero-scrim {
@@ -37,10 +85,21 @@
   );
   animation: ignite-pool 2000ms cubic-bezier(0.5, 0, 0.3, 1) 560ms both;
 }
-@media (max-aspect-ratio: 4/5) {
+@media (min-width: 768px) and (max-aspect-ratio: 4/5) {
   .ignite-pool {
     background: radial-gradient(
       ellipse 70% 30% at 62% 58%,
+      rgba(11, 11, 12, 0) 0%,
+      rgba(11, 11, 12, 0.3) 42%,
+      rgba(11, 11, 12, 0.94) 100%
+    );
+  }
+}
+/* Phones: the pool opens where the light rests in the ROAD band. */
+@media (max-width: 767.98px) {
+  .ignite-pool {
+    background: radial-gradient(
+      ellipse 72% 22% at 62% var(--road-light, 40%),
       rgba(11, 11, 12, 0) 0%,
       rgba(11, 11, 12, 0.3) 42%,
       rgba(11, 11, 12, 0.94) 100%
