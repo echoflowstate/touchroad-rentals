@@ -21,9 +21,11 @@ export interface CarPhoto {
   carId: CarId
   /** Factual alt: car title and view, e.g. '2024 Ford Explorer ST-Line, front three-quarter view'. */
   alt: string
-  /** 5:3 crop for cards, hero row and gallery slides. */
+  /** The photo's average colour ('#2b2c2e'): the frame behind it while it loads, so nothing flashes. */
+  tone: string
+  /** 5:3 crop for cards and the hero row. */
   card: ImageSet
-  /** Full gallery and full screen (largest crop, never wider than the source). */
+  /** Gallery slides (letterboxed on black when not 5:3) and full screen: the largest clean crop, never wider than the source. */
   full: ImageSet
   /** Small 5:3 thumbnail. */
   thumb: ImageSet

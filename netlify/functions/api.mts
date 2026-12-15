@@ -4,13 +4,23 @@
  * request to the router in src/server.
  */
 import type { Config, Context } from '@netlify/functions'
+import { blobStores } from '../../src/server/blobs'
+import { webPushSender } from '../../src/server/push'
+import { handle } from '../../src/server/router'
 
-export default async (_req: Request, _context: Context): Promise<Response> => {
-  return new Response(JSON.stringify({ error: { code: 'SERVER', message: 'Not built yet.' } }), {
-    status: 500,
-    headers: { 'Content-Type': 'application/json' },
-  })
+function env(name: string): string | undefined {
+  const value = typeof Netlify === 'undefined' ? undefined : Netlify.env.get(name)
+  return value ?? process.env[name]
 }
+
+export default async (req: Request, context: Context): Promise<Response> =>
+  handle(req, {
+    stores: blobStores(context.deploy?.context),
+    env,
+    ip: context.ip,
+    now: () => new Date(),
+    push: webPushSender,
+  })
 
 export const config: Config = {
   path: '/api/*',
