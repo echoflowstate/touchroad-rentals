@@ -39,5 +39,11 @@ open questions for the owner are in [CLAUDE.md](CLAUDE.md).
 
 ## Proof
 
-`node scripts/shots.mjs` drives the site running under `netlify dev` and writes stills at 390 and 1440
-wide into `proof/`.
+`proof/390/` and `proof/1440/` hold stills of every screen: the road with the beam in two places, the
+fleet with and without dates, a deal card, a car page, the price calendar with taken and deal days, the
+price box with a discount, each request step, sent, a failed send, Trips in every status, How it works,
+Contact, the exit signs, header and footer, every owner screen, and home with reduced motion.
+
+To make them again, start the whole site with `OWNER_PASSCODE=pick-one netlify dev --offline`, then run
+`OWNER_PASSCODE=pick-one node scripts/shots.mjs`. The script fills the local store with test data
+(Test Renter, a 555 number, an example.com address) and refuses any host but localhost.

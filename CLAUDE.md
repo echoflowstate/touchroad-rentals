@@ -90,8 +90,11 @@ npm run build        # type check (app, functions, config) + bundle
 bash scripts/audit.sh
 node scripts/media.mjs     # regenerate car photos and src/media/manifest.ts
 node scripts/brand.mjs     # favicon, touch icons, og.png from the logo
+node scripts/owner-icons.mjs   # the owner app's home-screen icons from the logo
 node scripts/poster.mjs    # re-render the road poster from the live scene
-node scripts/shots.mjs     # proof stills into proof/ (needs the site running under netlify dev)
+OWNER_PASSCODE=choose-one node scripts/shots.mjs   # proof stills into proof/390 and proof/1440
+                     # (needs the site running under netlify dev with the same passcode; it wipes and
+                     # refills the LOCAL store with test data, and refuses any host but localhost)
 ```
 
 Running the whole site locally, functions and Blobs included:
@@ -110,11 +113,13 @@ src/shared/              pure rules shared by browser and function: dates, prici
 src/server/              the API: router, Blobs stores, owner sign-in, requests, Stripe webhook, push
 netlify/functions/api.mts  the one function at /api/*
 src/world/               the WebGL road (lazy), the beam (light contract), the poster
+src/client/ src/state/   browser API calls; live state and the picked trip
 src/system/              tokens in use: signs, plates, shell, sheet, odometer, shared sections
 src/shop/ src/pages/     home, fleet, car page, gallery, price calendar, reviews, info pages
 src/booking/             request sheet, sent and failed states, Trips, email alert post
 src/owner/               the owner app at /owner (lazy), push on the phone; public/owner-sw.js
-scripts/                 audit, media, brand, poster, shots
+scripts/                 audit, media, brand, owner-icons, poster, shots
+proof/390 proof/1440     the proof stills (test data only)
 docs/BUILD-BRIEFS/       the build briefs and the reviews source text
 ```
 

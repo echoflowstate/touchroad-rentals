@@ -18,6 +18,12 @@ import { Button, ExternalButton } from '../system/Button'
 import { mobileE164 } from '../shared/validate'
 import { CarThumb, cx, FOCUS, Glyph, Notice, timeLabel, WholeWords } from './ui'
 
+/** A US number in E.164 shown as (area) prefix-line; any other number as it was typed. */
+function usPhone(e164: string): string {
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164)
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164
+}
+
 export const GROUPS: ReadonlyArray<{ status: RequestStatus; title: string }> = [
   { status: 'requested', title: 'Requested' },
   { status: 'confirmed', title: 'Confirmed' },
@@ -231,7 +237,7 @@ function RequestCard({ request: r, fresh, onConfirmed }: { request: BookingReque
       <div className="border-t border-asphalt-600 px-4 py-3">
         <p className="text-lg font-semibold">{r.name}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="tabular-nums text-line-dim">{r.mobile}</span>
+          <span className="tabular-nums text-line-dim">{mobile ? usPhone(mobile) : r.mobile}</span>
           {mobile ? (
             <span className="flex gap-2">
               <ExternalButton href={telHref(mobile)} variant="secondary" size="sm" icon="phone" aria-label={`Call ${r.name}`}>

@@ -1,553 +1,372 @@
 /**
- * Proof capture for the Touch Road Rentals preview.
+ * Proof stills into proof/<width>/ at 390 and 1440 wide.
  *
- * Renders the built app from a static server and writes:
- *   proof/still-*.png        stills at 1440 and 390
- *   proof/filmstrip-*.png    an 8 frame interaction strip
- *   proof/report.json        overflow, reduced motion, and console findings
+ * Needs the whole site running locally, functions and Blobs included:
+ *   OWNER_PASSCODE=choose-one netlify dev --offline
+ * then, with the same passcode:
+ *   OWNER_PASSCODE=choose-one node scripts/shots.mjs
  *
- * Usage: node scripts/shots.mjs [baseUrl]
+ * It sets up its own test data through the owner API of the LOCAL site only
+ * (it refuses any other host): it deletes every request in the local store,
+ * clears the owner's marks and day prices, then marks a few days taken, sets a
+ * lower day price, and sends four requests through the real request sheet as
+ * "Test Renter" with a 555 number and an example.com address. No real
+ * customer details ever appear in a still.
+ *
+ * Optional: BASE (default http://localhost:8888), CHROMIUM_PATH (a Chrome
+ * binary when the installed Playwright has no browser of its own).
  */
+import { mkdirSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import sharp from 'sharp'
 
-const BASE = process.argv[2] || 'http://127.0.0.1:4173'
-const OUT = 'proof'
-mkdirSync(OUT, { recursive: true })
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const OUT = join(ROOT, 'proof')
+const BASE = process.env.BASE ?? 'http://localhost:8888'
+const PASSCODE = process.env.OWNER_PASSCODE
+const WIDTHS = [390, 1440]
+const HEIGHT = { 390: 844, 1440: 900 }
 
-const DESKTOP = { width: 1440, height: 900 }
-const PHONE = { width: 390, height: 844 }
-const NARROW = { width: 360, height: 780 }
-
-const findings = { console: [], overflow: {}, checks: {} }
-
-async function launch() {
-  try {
-    return await chromium.launch()
-  } catch {
-    return await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
-  }
+const host = new URL(BASE).hostname
+if (!['localhost', '127.0.0.1'].includes(host)) {
+  console.error(`shots.mjs only runs against a local site (got ${host}).`)
+  process.exit(1)
+}
+if (!PASSCODE) {
+  console.error('Set OWNER_PASSCODE to the passcode the local site was started with.')
+  process.exit(1)
 }
 
-function watch(page, tag) {
-  page.on('console', (msg) => {
-    if (msg.type() === 'error' || msg.type() === 'warning') {
-      findings.console.push(`[${tag}] ${msg.type()}: ${msg.text()}`)
-    }
-  })
-  page.on('pageerror', (err) => {
-    findings.console.push(`[${tag}] pageerror: ${err.message}`)
-  })
+const TEST = { name: 'Test Renter', mobile: '2025550134', email: 'test.renter@example.com' }
+
+/* ---------- dates ---------- */
+
+const toDate = (iso) => new Date(`${iso}T00:00:00Z`)
+const iso = (d) => d.toISOString().slice(0, 10)
+const add = (day, n) => iso(new Date(toDate(day).getTime() + n * 86400000))
+const range = (a, b) => {
+  const out = []
+  for (let d = a; d <= b; d = add(d, 1)) out.push(d)
+  return out
 }
+/** The start of a calendar cell's accessible name, e.g. "Sunday, December 20". */
+const cellName = (day) =>
+  toDate(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+const cell = (scope, day) => scope.getByRole('gridcell', { name: new RegExp(`^${cellName(day)}(,|$)`) }).first()
 
-async function settle(page, ms = 900) {
-  await page.waitForLoadState('networkidle').catch(() => {})
-  await page.waitForTimeout(ms)
+/* ---------- output ---------- */
+
+let count = 0
+async function save(buffer, width, name) {
+  const file = join(OUT, String(width), `${name}.png`)
+  mkdirSync(dirname(file), { recursive: true })
+  await sharp(buffer).png({ palette: true, quality: 90, effort: 8 }).toFile(file)
+  count++
+  console.log(`  ${width}/${name}.png`)
 }
-
-async function shot(page, name, opts = {}) {
-  const path = join(OUT, `${name}.png`)
-  await page.screenshot({ path, ...opts })
-  console.log('wrote', path)
+async function shot(page, width, name, opts = {}) {
+  await page.waitForTimeout(opts.settle ?? 450)
+  if (!opts.full) {
+    await save(await page.screenshot({ animations: 'disabled' }), width, name)
+    return
+  }
+  // A whole page: stretch the window to the page instead of stitching, so the
+  // fixed tab bar sits at the bottom and fixed backgrounds paint as they do live.
+  const before = page.viewportSize()
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  await page.setViewportSize({ width: before.width, height: Math.min(height, 12000) })
+  await page.waitForTimeout(400)
+  await save(await page.screenshot({ animations: 'disabled' }), width, name)
+  await page.setViewportSize(before)
 }
-
-async function overflowAt(context, size, label) {
-  const page = await context.newPage()
-  watch(page, label)
-  await page.setViewportSize(size)
-  const routes = ['/', '/how-it-works', '/host', '/account']
-  const worst = {}
-  for (const route of routes) {
-    await page.goto(BASE + route, { waitUntil: 'domcontentloaded' })
-    await settle(page, 700)
-    const metrics = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-      offenders: Array.from(document.querySelectorAll('*'))
-        .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
-        .slice(0, 6)
-        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
-    }))
-    worst[route] = metrics
-  }
-  // The first listing route needs a real id, so pick one off the browse grid.
-  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(page)
-  const firstId = await page
-    .locator('[data-testid="listing-card"]')
-    .first()
-    .getAttribute('data-listing-id')
-  if (firstId) {
-    await page.goto(`${BASE}/car/${firstId}`, { waitUntil: 'domcontentloaded' })
-    await settle(page, 700)
-    worst[`/car/${firstId}`] = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-      offenders: [],
-    }))
-  }
-  findings.overflow[label] = worst
-  await page.close()
-  return firstId
-}
-
-async function main() {
-  const browser = await launch()
-
-  // ---------- desktop stills at 1440 ----------
-  const desktop = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 1 })
-  const dp = await desktop.newPage()
-  watch(dp, '1440')
-
-  await dp.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(dp)
-  await shot(dp, 'still-1440-browse')
-
-  const carId = await dp
-    .locator('[data-testid="listing-card"]')
-    .first()
-    .getAttribute('data-listing-id')
-  findings.checks.firstCardId = carId
-
-  // Prefer the $29 Civic for the detail still so the calculator shows the headline math.
-  const civic = 'sample-civic-fortwalton'
-  await dp.goto(`${BASE}/car/${civic}`, { waitUntil: 'domcontentloaded' })
-  await settle(dp)
-  await shot(dp, 'still-1440-car-detail-calculator')
-  findings.checks.calcSubtotal = await dp
-    .locator('[data-testid="calc-subtotal"]')
-    .innerText()
-    .catch(() => null)
-  findings.checks.calcFees = await dp
-    .locator('[data-testid="calc-fees"]')
-    .innerText()
-    .catch(() => null)
-  findings.checks.calcTotal = await dp
-    .locator('[data-testid="odometer-value"]')
-    .innerText()
-    .catch(() => null)
-
-  // A5: the planner popover with a road range drawn across the month gap. The
-  // two dates are picked relative to the month rather than as a fixed number of
-  // days out, so both stay inside the pair of months the popover is showing
-  // whatever day of the year this is run on.
-  {
-    const marks = await dp.evaluate(() => {
-      const now = new Date()
-      const pad = (n) => String(n).padStart(2, '0')
-      const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-      const today = iso(now)
-      const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-      const lateThisMonth = iso(new Date(now.getFullYear(), now.getMonth(), lastOfMonth - 2))
-      const tomorrow = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-      return {
-        start: lateThisMonth > today ? lateThisMonth : tomorrow,
-        end: iso(new Date(now.getFullYear(), now.getMonth() + 1, 4)),
-      }
-    })
-    await openPlanner(dp)
-    await dp.waitForTimeout(400)
-    await shot(dp, 'still-1440-planner-popover')
-    findings.checks.plannerMonthsShown = await dp
-      .locator('[data-testid="date-popover"] [role="grid"]')
-      .count()
-    // Hold the popover open on a settled range by hovering rather than picking,
-    // because picking the drop-off is what closes it.
-    await pickDay(dp, marks.start)
-    await dp.locator(`[data-day="${marks.end}"]`).first().hover()
-    await dp.waitForTimeout(700)
-    await shot(dp, 'still-1440-planner-road-range')
-    findings.checks.plannerDesktopRoad = await dp
-      .locator('[data-testid="road-range-path"]')
-      .count()
-    findings.checks.plannerDesktopChip = await dp
-      .locator('[data-testid="road-day-count"]')
-      .innerText()
-      .catch(() => null)
-    await dp.keyboard.press('Escape')
-    await dp.waitForTimeout(300)
-  }
-
-  await dp.goto(BASE + '/how-it-works', { waitUntil: 'domcontentloaded' })
-  await settle(dp)
-  await shot(dp, 'still-1440-how-it-works')
-
-  // The logo at every size it actually ships at, for the mark proof sheet.
-  await dp.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(dp)
-  const navLogo = dp.locator('header a[aria-label*="Touch Road"]').first()
-  if (await navLogo.count()) {
-    await shot(dp, 'logo-nav', { clip: await clipOf(navLogo, 12) })
-  }
-
-  // Sign in, then walk the wizard to step 3 for the still.
-  await dp.goto(BASE + '/host', { waitUntil: 'domcontentloaded' })
-  await settle(dp)
-  await shot(dp, 'still-1440-host-signed-out')
-  await signIn(dp, 'Dana')
-  await settle(dp, 500)
-  await wizardToStepThree(dp)
-  await shot(dp, 'still-1440-wizard-step3')
-
-  // Publish it, then request a car, so Account shows real rows and not two empty states.
-  await publishListing(dp)
-  await shot(dp, 'still-1440-wizard-published')
-
-  await requestCar(dp, civic)
-  await shot(dp, 'still-1440-request-confirmation')
-  findings.checks.requestConfirmation = await dp
-    .locator('[data-testid="request-confirmation"]')
-    .innerText()
-    .catch(() => null)
-  await dp.keyboard.press('Escape')
-  await dp.waitForTimeout(400)
-
-  await dp.goto(BASE + '/account', { waitUntil: 'domcontentloaded' })
-  await settle(dp)
-  await shot(dp, 'still-1440-account')
-  findings.checks.myCarsRows = await dp.locator('[data-testid="my-cars-item"]').count()
-
-  const tripsTab = dp.getByRole('tab', { name: /trips/i })
-  if (await tripsTab.count()) {
-    await tripsTab.click()
-    await dp.waitForTimeout(400)
-    await shot(dp, 'still-1440-account-trips')
-    findings.checks.tripRows = await dp.locator('[data-testid="trip-item"]').count()
-  }
-
-  // The published card has to be visible in Browse next to the samples.
-  await dp.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(dp)
-  findings.checks.yourListingBadges = await dp.locator('[data-testid="your-badge"]').count()
-  findings.checks.browseCardCount = await dp.locator('[data-testid="listing-card"]').count()
-  await shot(dp, 'still-1440-browse-with-user-listing')
-
-  await desktop.close()
-
-  // ---------- phone stills at 390 ----------
-  const phone = await browser.newContext({
-    viewport: PHONE,
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true,
-  })
-  const pp = await phone.newPage()
-  watch(pp, '390')
-
-  await pp.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(pp)
-  await shot(pp, 'still-390-browse')
-
-  const tabs = pp.locator('[data-testid="bottom-tabs"]')
-  findings.checks.bottomTabsVisible = await tabs.isVisible().catch(() => false)
-  if (findings.checks.bottomTabsVisible) {
-    await shot(pp, 'still-390-bottom-tab-bar', { clip: await clipOf(tabs, 24) })
-  }
-
-  await pp.goto(`${BASE}/car/${civic}`, { waitUntil: 'domcontentloaded' })
-  await settle(pp)
-  await shot(pp, 'still-390-car-detail-calculator')
-
-  await pp.goto(BASE + '/host', { waitUntil: 'domcontentloaded' })
-  await settle(pp)
-  await signIn(pp, 'Dana')
-  await settle(pp, 500)
-  await wizardToStepThree(pp)
-  await shot(pp, 'still-390-wizard-step3')
-
-  await pp.goto(BASE + '/account', { waitUntil: 'domcontentloaded' })
-  await settle(pp)
-  await shot(pp, 'still-390-account')
-
-  // ---------- 8 frame scroll filmstrip ----------
-  // Shows M1 (the road line filling, car marker travelling) and M2 (wave
-  // dividers caught mid-transition) down the length of Browse.
-  const strip = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  const sp = await strip.newPage()
-  watch(sp, 'filmstrip')
-  await sp.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(sp, 1800)
-  const docHeight = await sp.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
-  for (let i = 0; i < 8; i += 1) {
-    const y = Math.round((docHeight * i) / 7)
-    await sp.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y)
-    await sp.waitForTimeout(420)
-    await shot(sp, `filmstrip-${String(i + 1).padStart(2, '0')}-scroll-${y}`)
-  }
-  findings.checks.filmstripScrollHeight = docHeight
-  await strip.close()
-
-  // ---------- interaction frames ----------
-  await pp.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(pp)
-  const chip = pp.getByRole('button', { name: /under \$50/i }).first()
-  if (await chip.count()) {
-    await chip.click()
-    await settle(pp, 700)
-    await shot(pp, 'still-390-chip-active')
-  }
-
-  await pp.goto(`${BASE}/car/${civic}`, { waitUntil: 'domcontentloaded' })
-  await settle(pp)
-  await showTotal(pp)
-  await shot(pp, 'still-390-zero-fee-moment')
-  // A5: the trip planner sheet on a phone, then the range it produces.
-  await openPlanner(pp)
-  await pp.waitForTimeout(500)
-  await shot(pp, 'still-390-planner-sheet')
-  findings.checks.plannerPhoneShell = await pp
-    .locator('[role="dialog"] [data-testid="road-day-count"]')
-    .count()
-
-  // One month at a time on a phone, so page forward once and pick a range that
-  // wraps two rows inside the next month.
-  const marks = await pp.evaluate(() => {
-    const now = new Date()
-    const pad = (n) => String(n).padStart(2, '0')
-    const day = (n) => {
-      const d = new Date(now.getFullYear(), now.getMonth() + 1, n)
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-    }
-    return { start: day(8), end: day(17) }
-  })
-  await pickDay(pp, marks.start)
-  await pickDay(pp, marks.end)
-  await pp.waitForTimeout(700)
-  await shot(pp, 'still-390-planner-road-range')
-  findings.checks.plannerRoadPath = await pp.locator('[data-testid="road-range-path"]').count()
-  findings.checks.plannerDayChip = await pp
-    .locator('[data-testid="road-day-count"]')
-    .innerText()
-    .catch(() => null)
-  // Smallest day tile in the sheet, which has to clear the 44px touch target.
-  findings.checks.plannerMinTargetPx = await pp.evaluate(() => {
-    const cells = Array.from(document.querySelectorAll('[role="dialog"] [data-day]'))
-    const sizes = cells.map((cell) => {
-      const rect = cell.getBoundingClientRect()
-      return Math.min(rect.width, rect.height)
-    })
-    return sizes.length === 0 ? null : Math.round(Math.min(...sizes) * 10) / 10
-  })
-
-  await pp.getByRole('button', { name: /confirm dates/i }).click()
-  await pp.waitForTimeout(900)
-  await showTotal(pp)
-  await shot(pp, 'still-390-total-rolled')
-  findings.checks.rolledTotal = await pp
-    .locator('[data-testid="odometer-value"]')
-    .innerText()
-    .catch(() => null)
-  findings.checks.plannerFieldText = await pp
-    .locator('[data-testid$="-trigger"]')
-    .first()
-    .innerText()
-    .catch(() => null)
-
-  await phone.close()
-
-  // ---------- reduced motion ----------
-  const rm = await browser.newContext({ viewport: DESKTOP, reducedMotion: 'reduce' })
-  const rmp = await rm.newPage()
-  watch(rmp, 'reduced-motion')
-  await rmp.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
-  await settle(rmp)
-  await shot(rmp, 'still-1440-reduced-motion-browse')
-  findings.checks.reducedMotionCards = await rmp
-    .locator('[data-testid="listing-card"]')
-    .count()
-  await rmp.goto(`${BASE}/car/${civic}`, { waitUntil: 'domcontentloaded' })
-  await settle(rmp)
-  await shot(rmp, 'still-1440-reduced-motion-detail')
-  findings.checks.reducedMotionTotal = await rmp
-    .locator('[data-testid="odometer-value"]')
-    .innerText()
-    .catch(() => null)
-
-  // A5 under reduced motion: the planner still selects and still tints, with
-  // nothing moving.
-  {
-    const marks = await rmp.evaluate(() => {
-      const now = new Date()
-      const pad = (n) => String(n).padStart(2, '0')
-      const day = (n) => {
-        const d = new Date(now.getFullYear(), now.getMonth() + 1, n)
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-      }
-      return { start: day(6), end: day(15) }
-    })
-    await openPlanner(rmp)
-    await pickDay(rmp, marks.start)
-    await rmp.locator(`[data-day="${marks.end}"]`).first().hover()
-    await rmp.waitForTimeout(500)
-    await shot(rmp, 'still-1440-planner-reduced-motion')
-    findings.checks.plannerReducedMotionAnimations = await rmp.evaluate(() => {
-      const popover = document.querySelector('[data-testid="date-popover"]')
-      if (!popover) return null
-      let running = 0
-      for (const node of popover.querySelectorAll('*')) {
-        for (const animation of node.getAnimations?.() ?? []) {
-          if (animation.playState === 'running') running += 1
-        }
-      }
-      return running
-    })
-    findings.checks.plannerReducedMotionRoad = await rmp
-      .locator('[data-testid="road-range-path"]')
-      .count()
-    await rmp.keyboard.press('Escape')
-  }
-  await rm.close()
-
-  // ---------- first run with storage cleared ----------
-  const fresh = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true })
-  const fp = await fresh.newPage()
-  watch(fp, 'first-run')
-  await fp.goto(BASE + '/account', { waitUntil: 'domcontentloaded' })
-  await fp.evaluate(() => localStorage.clear())
-  await fp.reload({ waitUntil: 'domcontentloaded' })
-  await settle(fp)
-  await shot(fp, 'still-390-account-first-run')
-  findings.checks.firstRunSignedIn = await fp
-    .locator('[data-testid="account-signed-in"]')
-    .count()
-  findings.checks.firstRunStorage = await fp.evaluate(() =>
-    Object.keys(localStorage).filter((k) => k.startsWith('touchroad')),
-  )
-  await fresh.close()
-
-  // ---------- overflow sweeps ----------
-  const narrow = await browser.newContext({ viewport: NARROW, isMobile: true, hasTouch: true })
-  await overflowAt(narrow, NARROW, '360')
-  await narrow.close()
-
-  const wide = await browser.newContext({ viewport: DESKTOP })
-  await overflowAt(wide, DESKTOP, '1440')
-  await wide.close()
-
-  await browser.close()
-  writeFileSync(join(OUT, 'report.json'), JSON.stringify(findings, null, 2))
-  console.log('\n--- report ---')
-  console.log(JSON.stringify(findings, null, 2))
-}
-
-async function clipOf(locator, pad = 0) {
-  const box = await locator.boundingBox()
-  if (!box) return undefined
-  return {
-    x: Math.max(0, box.x - pad),
-    y: Math.max(0, box.y - pad),
-    width: box.width + pad * 2,
-    height: box.height + pad * 2,
-  }
-}
-
-/** Opens the trip planner from whichever date field the page is showing. */
-async function openPlanner(page) {
-  const trigger = page.locator('[data-testid$="-trigger"]').first()
-  await trigger.scrollIntoViewIfNeeded()
-  await trigger.click()
-  await page
-    .locator('[data-testid="date-popover"], [role="dialog"]')
-    .first()
-    .waitFor({ state: 'visible', timeout: 4000 })
-}
-
 /**
- * Clicks a day in the open planner, paging forward when the target month is not
- * on screen. The phone sheet shows one month, so a range that runs past the end
- * of this one needs the arrow.
+ * A close-up of one element. Fixed and sticky bars that are not part of it
+ * (the tab bar, the phone request bar) are hidden for the shot, so a tall
+ * element is not crossed by them.
  */
-async function pickDay(page, iso) {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const cell = page.locator(`[data-day="${iso}"]`).first()
-    if (await cell.count()) {
-      await cell.click()
-      await page.waitForTimeout(260)
-      return true
+async function shotOf(locator, width, name) {
+  await locator.scrollIntoViewIfNeeded()
+  const handle = await locator.elementHandle()
+  await locator.page().evaluate((target) => {
+    for (const el of document.querySelectorAll('body *')) {
+      const pos = getComputedStyle(el).position
+      if ((pos === 'fixed' || pos === 'sticky') && !el.contains(target) && !target.contains(el)) {
+        el.setAttribute('data-shot-hidden', el.style.visibility)
+        el.style.visibility = 'hidden'
+      }
     }
-    const next = page.getByRole('button', { name: /next month/i }).first()
-    if (!(await next.count())) return false
-    await next.click()
-    await page.waitForTimeout(320)
-  }
-  return false
-}
-
-async function signIn(page, name) {
-  const trigger = page.getByRole('button', { name: /^sign in/i }).first()
-  if (await trigger.count()) {
-    await trigger.click()
-    await page.waitForTimeout(400)
-  }
-  const input = page.locator('[data-testid="auth-name-input"]')
-  if (await input.count()) {
-    await input.fill(name)
-    await page.locator('[data-testid="auth-submit"]').click()
-    await page.waitForTimeout(500)
-  }
-}
-
-async function fillWizardBasics(page) {
-  await page.fill('#wizard-year', '2020')
-  await page.fill('#wizard-make', 'Mazda')
-  await page.fill('#wizard-model', 'CX-5')
-  await page.selectOption('#wizard-class', 'SUV')
-  await page.selectOption('#wizard-seats', '5')
-  await page.locator('[data-testid="wizard-next"]').click()
-  await page.waitForTimeout(320)
-  await page.selectOption('#wizard-city', 'Destin')
-  await page.locator('[data-testid="wizard-next"]').click()
-  await page.waitForTimeout(320)
-}
-
-async function wizardToStepThree(page) {
-  await fillWizardBasics(page)
-  await page.fill('#wizard-pricePerDay', '33')
-  await page.waitForTimeout(200)
-  await showWizard(page)
-}
-
-/** Put the wizard header in frame rather than whatever the last focus scrolled to. */
-async function showWizard(page) {
-  await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="wizard"]')
-    if (!el) return
-    const top = el.getBoundingClientRect().top + window.scrollY
-    window.scrollTo({ top: Math.max(0, top - 96), behavior: 'instant' })
+  }, handle)
+  await locator.page().waitForTimeout(450)
+  await save(await locator.screenshot({ animations: 'disabled' }), width, name)
+  await locator.page().evaluate(() => {
+    for (const el of document.querySelectorAll('[data-shot-hidden]')) {
+      el.style.visibility = el.getAttribute('data-shot-hidden')
+      el.removeAttribute('data-shot-hidden')
+    }
   })
-  await page.waitForTimeout(250)
 }
 
-async function publishListing(page) {
-  await page.locator('[data-testid="wizard-next"]').click()
-  await page.waitForTimeout(320)
-  await showWizard(page)
-  await page.locator('[data-testid="wizard-publish"]').click()
-  await page.waitForTimeout(600)
-  await showWizard(page)
+/* ---------- the owner API, from inside an owner page (same Origin) ---------- */
+
+async function ownerCall(page, method, path, body) {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const res = await fetch(path, {
+        method,
+        headers: body ? { 'content-type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+        credentials: 'same-origin',
+      })
+      const text = await res.text()
+      if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${text}`)
+      return text ? JSON.parse(text) : null
+    },
+    { method, path, body },
+  )
 }
 
-/** Request a car so Account > Trips has something real in it. */
-async function requestCar(page, listingId) {
-  await page.goto(`${BASE}/car/${listingId}`, { waitUntil: 'domcontentloaded' })
-  await settle(page)
-  await page.locator('[data-testid="request-button"]').click()
-  await page.waitForTimeout(700)
+/* ---------- the renter's path ---------- */
+
+/** Clicks a day in the car page calendar, paging forward on desktop until it shows. */
+async function clickDay(cal, day) {
+  for (let i = 0; i < 13 && !(await cell(cal, day).isVisible()); i++) {
+    await cal.getByRole('button', { name: 'Next month' }).click()
+  }
+  await cell(cal, day).click()
 }
 
-/** Scroll so the calculator total row is in frame for the roll shots. */
-async function showTotal(page) {
-  await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="calc-total"]')
-    if (!el) return
-    const top = el.getBoundingClientRect().top + window.scrollY
-    window.scrollTo({ top: Math.max(0, top - 420), behavior: 'instant' })
+async function pickOnCarPage(page, carId, start, end) {
+  await page.evaluate((key) => sessionStorage.removeItem(key), 'tr.trip.v1')
+  await page.goto(`${BASE}/car/${carId}`, { waitUntil: 'networkidle' })
+  const cal = page.getByRole('region', { name: 'Pick your dates' })
+  await clickDay(cal, start)
+  await clickDay(cal, end)
+}
+
+async function openRequest(page) {
+  await page.getByRole('button', { name: 'Request these dates' }).filter({ visible: true }).first().click()
+  return page.getByRole('dialog').first()
+}
+
+/** Steps through the request sheet. Shoots each step when width is given. */
+async function sendRequest(page, { width, spot, addOn, payRest = 'Zelle', expectSent = true } = {}) {
+  const sheet = await openRequest(page)
+  if (spot) await sheet.getByText(spot, { exact: false }).first().click()
+  if (addOn) await sheet.getByText(addOn, { exact: false }).first().click()
+  if (width) await shot(page, width, '10-request-trip')
+  await sheet.getByRole('button', { name: 'Next' }).click()
+  await sheet.getByRole('textbox', { name: 'Name' }).fill(TEST.name)
+  await sheet.getByRole('textbox', { name: 'Mobile' }).fill(TEST.mobile)
+  await sheet.getByRole('textbox', { name: 'Email' }).fill(TEST.email)
+  await sheet.getByText(payRest, { exact: true }).click()
+  if (width) await shot(page, width, '11-request-you')
+  await sheet.getByRole('button', { name: 'Next' }).click()
+  if (width) await shot(page, width, '12-request-send')
+  await sheet.getByRole('button', { name: 'Send request' }).click()
+  if (!expectSent) {
+    await sheet.getByText('Your request was not sent.').waitFor()
+    return null
+  }
+  await sheet.getByText(/^Request sent/).waitFor()
+  const ref = (await sheet.innerText()).match(/TR-[0-9A-Z]{5}/)?.[0]
+  if (width) await shot(page, width, '13-request-sent')
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  return ref
+}
+
+/* ---------- run ---------- */
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
+const errors = []
+const watch = (page, label) => {
+  page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${label}: ${m.text()}`)
   })
-  await page.waitForTimeout(200)
 }
 
-main().catch((err) => {
-  console.error(err)
-  process.exitCode = 1
-})
+try {
+  rmSync(OUT, { recursive: true, force: true })
+  // This run sends four requests; the public write limit is six per ten
+  // minutes per connection. Clear the LOCAL counter so reruns are not refused.
+  rmSync(join(ROOT, '.netlify/blobs-serve/entries/unlinked/site:tr-dev-private/rate/write'), { recursive: true, force: true })
+
+  /* Owner: sign in, wipe the local store's requests and marks, set the scene. */
+  const ownerCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  const owner = await ownerCtx.newPage()
+  watch(owner, 'owner')
+  await owner.goto(`${BASE}/owner`, { waitUntil: 'networkidle' })
+  await ownerCall(owner, 'POST', '/api/owner/login', { passcode: PASSCODE })
+  const state = await ownerCall(owner, 'GET', '/api/state')
+  const T = state.today
+  const { requests } = await ownerCall(owner, 'GET', '/api/owner/requests')
+  for (const r of requests) await ownerCall(owner, 'DELETE', `/api/owner/requests/${encodeURIComponent(r.id)}`)
+  const all = range(T, add(T, 365))
+  for (const carId of Object.keys(state.cars)) {
+    await ownerCall(owner, 'POST', '/api/owner/days', { carId, dates: all, action: 'free' })
+    await ownerCall(owner, 'POST', '/api/owner/days', { carId, dates: all, action: 'base' })
+    if (state.cars[carId].paused) await ownerCall(owner, 'PATCH', `/api/owner/cars/${carId}`, { paused: false })
+  }
+
+  // Mirage: taken on both sides of a short free run (a gap deal), and three
+  // days at a lower price. Days in the same month as the trip where possible.
+  const GAP_A = add(T, 18)
+  const GAP_B = add(T, 23)
+  await ownerCall(owner, 'POST', '/api/owner/days', { carId: 'mirage-2023', dates: [GAP_A, GAP_B], action: 'taken' })
+  await ownerCall(owner, 'POST', '/api/owner/days', {
+    carId: 'mirage-2023',
+    dates: range(add(T, 26), add(T, 28)),
+    action: 'price',
+    price: Math.round((state.cars['mirage-2023'].basePrice * 0.78) / 100) * 100, // whole dollars
+  })
+  await ownerCall(owner, 'POST', '/api/owner/days', { carId: 'explorer-2025', dates: range(add(T, 3), add(T, 5)), action: 'taken' })
+  const GAP_TRIP = [add(GAP_A, 1), add(GAP_B, -1)] // inside the gap, both ends free
+
+  /* Renter: one device for every width, so Trips shows every request. */
+  const renterCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  const page = await renterCtx.newPage()
+  watch(page, 'renter')
+  const refs = {}
+
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: HEIGHT[width] })
+    await page.evaluate(() => sessionStorage.clear()).catch(() => {})
+    console.log(`renter ${width}`)
+
+    // Home: the road with the beam in two places.
+    await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(2200)
+    await page.mouse.move(width * 0.2, HEIGHT[width] * 0.3, { steps: 12 })
+    await shot(page, width, '01-hero-beam-left', { settle: 900 })
+    await page.mouse.move(width * 0.82, HEIGHT[width] * 0.55, { steps: 12 })
+    await shot(page, width, '02-hero-beam-right', { settle: 900 })
+
+    // The fleet without dates.
+    await page.locator('#cars').scrollIntoViewIfNeeded()
+    await page.locator('#cars').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await shot(page, width, '03-fleet-no-dates')
+
+    // Pick the gap dates in the hero picker; the fleet shows totals and the deal.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.getByRole('button', { name: /Add your dates/ }).first().click()
+    const picker = page.getByRole('dialog', { name: 'Pick your dates' })
+    await cell(picker, GAP_TRIP[0]).click()
+    await cell(picker, GAP_TRIP[1]).hover()
+    if (width >= 768) await shot(page, width, '04-dates-picker')
+    await cell(picker, GAP_TRIP[1]).click()
+    // On a phone the sheet stays open with Done; on desktop the popover closes itself.
+    if (width < 768) {
+      await shot(page, width, '04-dates-picker')
+      await picker.getByRole('button', { name: 'Done' }).click()
+    }
+    await page.locator('#cars').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await shot(page, width, '05-fleet-with-dates')
+    const dealCard = page.getByRole('list', { name: 'Cars', exact: true }).getByRole('listitem').filter({ hasText: 'Mirage' }).first()
+    await shotOf(dealCard, width, '06-deal-card')
+
+    // The car page, its price calendar and the price box with the discount.
+    await page.goto(`${BASE}/car/mirage-2023`, { waitUntil: 'networkidle' })
+    await shot(page, width, '07-car-page', { settle: 900 })
+    const calendar = page.getByRole('region', { name: 'Pick your dates' })
+    const monthName = toDate(GAP_TRIP[0]).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    // A phone lists every month; desktop shows two, starting at the trip's month.
+    const month = width < 768 ? calendar.getByRole('region', { name: monthName }) : calendar
+    await shotOf(month, width, '08-price-calendar-taken-and-deals')
+    const box = page.getByTestId('price-box')
+    await shotOf(box, width, '09-price-box-discount')
+
+    // The three request steps and the sent screen.
+    if (width === 390) {
+      refs.requested = await sendRequest(page, { width, spot: 'Palm Street', addOn: 'Igloo 12-qt cooler' })
+    } else {
+      await pickOnCarPage(page, 'gladiator-2023', add(T, 9), add(T, 12))
+      refs.confirmed = await sendRequest(page, { width, payRest: 'Venmo' })
+    }
+
+    // A send that fails never shows "sent".
+    await page.route('**/api/requests', (route) => route.abort('internetdisconnected'))
+    await pickOnCarPage(page, 'mustang-2021', add(T, 40), add(T, 43))
+    await sendRequest(page, { expectSent: false })
+    await shot(page, width, '14-request-failed')
+    await page.unroute('**/api/requests')
+    await page.keyboard.press('Escape')
+  }
+
+  // Two more requests to show every status in Trips.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await pickOnCarPage(page, 'explorer-2025', add(T, 30), add(T, 34))
+  refs.paid = await sendRequest(page, { payRest: 'PayPal' })
+  await pickOnCarPage(page, 'mustang-2021', add(T, 50), add(T, 52))
+  refs.declined = await sendRequest(page, { payRest: 'Apple Pay' })
+
+  const { requests: sent } = await ownerCall(owner, 'GET', '/api/owner/requests')
+  const idOf = (ref) => sent.find((r) => r.ref === ref).id
+  await ownerCall(owner, 'POST', `/api/owner/requests/${idOf(refs.confirmed)}/confirm`)
+  await ownerCall(owner, 'POST', `/api/owner/requests/${idOf(refs.paid)}/confirm`)
+  await ownerCall(owner, 'POST', `/api/owner/requests/${idOf(refs.paid)}/paid`)
+  await ownerCall(owner, 'POST', `/api/owner/requests/${idOf(refs.declined)}/decline`)
+
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: HEIGHT[width] })
+    console.log(`pages ${width}`)
+    await page.goto(`${BASE}/trips`, { waitUntil: 'networkidle' })
+    await page.getByText('Paid', { exact: false }).first().waitFor()
+    await shot(page, width, '15-trips-every-status', { full: true, settle: 900 })
+    await page.goto(`${BASE}/how-it-works`, { waitUntil: 'networkidle' })
+    await shot(page, width, '16-how-it-works', { full: true })
+    await page.goto(`${BASE}/contact`, { waitUntil: 'networkidle' })
+    await shot(page, width, '17-contact', { full: true })
+    await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+    const exits = page.getByRole('region').filter({ hasText: 'Niceville' }).first()
+    await shotOf(exits, width, '18-exit-signs')
+    await shotOf(page.getByRole('banner'), width, '19-header')
+    await shotOf(page.getByRole('contentinfo'), width, '20-footer')
+  }
+
+  /* Every owner screen. */
+  for (const width of WIDTHS) {
+    await owner.setViewportSize({ width, height: HEIGHT[width] })
+    console.log(`owner ${width}`)
+    const fresh = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, deviceScaleFactor: 2 })
+    const signIn = await fresh.newPage()
+    await signIn.goto(`${BASE}/owner`, { waitUntil: 'networkidle' })
+    await shot(signIn, width, '21-owner-sign-in')
+    await fresh.close()
+    const screens = [
+      ['', '22-owner-requests'],
+      ['/calendar', '23-owner-calendar'],
+      ['/cars', '24-owner-cars'],
+      ['/rules', '25-owner-rules'],
+      ['/reviews', '26-owner-reviews'],
+      ['/alerts', '27-owner-alerts'],
+    ]
+    for (const [path, name] of screens) {
+      await owner.goto(`${BASE}/owner${path}`, { waitUntil: 'networkidle' })
+      await shot(owner, width, name, { settle: 700, full: name === '22-owner-requests' })
+    }
+  }
+
+  /* Home with reduced motion. */
+  for (const width of WIDTHS) {
+    const calm = await browser.newContext({
+      viewport: { width, height: HEIGHT[width] },
+      deviceScaleFactor: 2,
+      reducedMotion: 'reduce',
+    })
+    const p = await calm.newPage()
+    watch(p, 'reduced')
+    await p.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+    await shot(p, width, '28-home-reduced-motion', { settle: 1500 })
+    await calm.close()
+  }
+
+  console.log(`${count} stills in proof/`)
+  if (errors.length) {
+    console.log('Console errors:')
+    for (const e of errors) console.log(`  ${e}`)
+  }
+} finally {
+  await browser.close()
+}

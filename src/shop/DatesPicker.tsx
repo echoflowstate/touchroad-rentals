@@ -288,7 +288,7 @@ function Prompt({ pick, hasRange, plain = false }: { pick: RangePick; hasRange: 
 function Summary({ start, end }: { start: ISODate | null; end: ISODate | null }) {
   const text = rangeSummary(start, end, true)
   return (
-    <p className="truncate font-display text-[0.95rem] font-bold tabular-nums text-asphalt">
+    <p className="font-display text-[0.95rem] font-bold leading-tight tabular-nums text-asphalt">
       {text ?? <span className="font-sans font-normal text-sand-ink">No dates yet</span>}
     </p>
   )
