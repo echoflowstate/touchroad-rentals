@@ -35,7 +35,7 @@ for (const file of SCAN_FILES) FILES.push({ path: file, lines: readFileSync(`${R
 const OTHERS = FILES.filter((f) => f.path !== SELF)
 /** What ships to visitors: no tests, no build scripts. */
 const SHIPPED = OTHERS.filter(
-  (f) => !/\.test\.(ts|tsx)$/.test(f.path) && !f.path.startsWith('src/test/') && !f.path.startsWith('scripts/'),
+  (f) => !/\.test\.(ts|tsx)$/.test(f.path) && !/(^|\/)test\//.test(f.path) && !f.path.startsWith('scripts/'),
 )
 
 function hits(files: ScannedFile[], match: (line: string) => string | null): string[] {

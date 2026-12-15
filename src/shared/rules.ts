@@ -44,4 +44,11 @@ export const LIMITS = {
   noteMax: 500,
   emailMax: 120,
   mobileMax: 24,
+  /** Dates in one owner days call. */
+  datesMax: 400,
+}
+
+/** A fresh copy of a rule set, so no caller can change another's rules (or the defaults). */
+export function copyRules(rules: DiscountRules): DiscountRules {
+  return { tiers: rules.tiers.map((tier) => ({ ...tier })), gap: { ...rules.gap } }
 }

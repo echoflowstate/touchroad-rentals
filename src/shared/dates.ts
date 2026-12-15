@@ -58,14 +58,20 @@ export function eachDay(start: ISODate, end: ISODate): ISODate[] {
   return out
 }
 
-/** Today's date in America/Chicago. `now` is injectable for tests. */
+let chicagoFormat: Intl.DateTimeFormat | null = null
+
+/**
+ * Today's date in America/Chicago (daylight saving included). `now` is
+ * injectable: rules never read the clock themselves.
+ */
 export function todayInChicago(now: Date = new Date()): ISODate {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  chicagoFormat ??= new Intl.DateTimeFormat('en-CA', {
     timeZone: TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(now)
+  })
+  const parts = chicagoFormat.formatToParts(now)
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
   return `${get('year')}-${get('month')}-${get('day')}`
 }

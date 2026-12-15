@@ -3,10 +3,11 @@
  * request to Netlify Forms (urlencoded, to "/"). index.html carries a hidden
  * static form named booking-request with exactly these fields; a test checks
  * the two agree.
- * Owner: BOOKING (client), lead (index.html form).
+ * Owner: ENGINE-RULES. Posted by BOOKING (src/client/api.ts); the static form in
+ * index.html is the lead's.
  */
 import { PAY_REST_METHODS, siteConfig } from '../site.config'
-import { shortDate } from './dates'
+import { longDate } from './dates'
 import { money } from './format'
 import { alertSubject, carTitle, spotName } from './messages'
 import type { BookingRequest } from './types'
@@ -46,7 +47,7 @@ export function alertFormFields(
     subject: alertSubject(r),
     ref: r.ref,
     car: carTitle(r.carId),
-    dates: `${shortDate(r.start)} to ${shortDate(r.end)}`,
+    dates: `${longDate(r.start)} to ${longDate(r.end)}`,
     days: String(r.quote.days),
     spot: spotName(r.spot),
     'add-ons': addOnNames,

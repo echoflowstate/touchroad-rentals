@@ -17,8 +17,9 @@ export function holdsDays(status: BookingRequest['status']): boolean {
 
 /**
  * The taken set of one car: owner marks plus confirmed and paid requests,
- * start through end inclusive. `exceptId` leaves one request out (used when
- * re-checking that request itself at confirm).
+ * start through end inclusive. Requested and declined requests take nothing.
+ * `exceptId` leaves one request out (used when re-checking that request
+ * itself at confirm).
  */
 export function takenDays(
   carId: CarId,
@@ -29,12 +30,12 @@ export function takenDays(
   const out = new Set<ISODate>(ownerTaken)
   for (const r of requests) {
     if (r.carId !== carId || !holdsDays(r.status) || r.id === exceptId) continue
-    for (const day of eachDay(r.start, r.end)) out.add(day)
+    for (const day of tripDays(r.start, r.end)) out.add(day)
   }
   return out
 }
 
-/** Days a trip occupies: start through end, both included. */
+/** Days a trip occupies: start through end, both included (start alone when end is not after start). */
 export function tripDays(start: ISODate, end: ISODate): ISODate[] {
   return eachDay(start, end <= start ? start : end)
 }

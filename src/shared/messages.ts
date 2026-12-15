@@ -31,10 +31,18 @@ export function depositLink(amountDollars: DepositAmount, requestId: string, ema
   return url.toString()
 }
 
+/** The deposit amounts in whole dollars, ascending: one per payment link in site.config. */
+export const DEPOSIT_AMOUNTS: readonly DepositAmount[] = Object.keys(DEPOSIT_LINKS).map(Number) as DepositAmount[]
+
+/** True for a deposit amount (whole dollars) that has a payment link. */
+export function isDepositAmount(value: unknown): value is DepositAmount {
+  return typeof value === 'number' && (DEPOSIT_AMOUNTS as readonly number[]).indexOf(value) !== -1
+}
+
 /** Deposit cents to the DepositAmount key, or null for an amount with no link. */
 export function depositAmountOf(cents: number): DepositAmount | null {
   const dollars = cents / 100
-  return dollars === 100 || dollars === 150 ? dollars : null
+  return isDepositAmount(dollars) ? dollars : null
 }
 
 /** Owner's ready-made text to a confirmed customer (approved template). */
