@@ -20,7 +20,7 @@ async function sendOne() {
   renderSheet()
   await user.click(screen.getByRole('button', { name: 'Next' }))
   await user.type(screen.getByLabelText('Name'), 'Sam Rivers')
-  await user.type(screen.getByLabelText('Mobile'), '5552340199')
+  await user.type(screen.getByLabelText('Mobile'), '2025550134')
   await user.type(screen.getByLabelText('Email'), 'sam@example.com')
   await user.click(screen.getByRole('radio', { name: 'Apple Pay' }))
   await user.click(screen.getByRole('button', { name: 'Next' }))

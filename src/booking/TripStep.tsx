@@ -54,7 +54,7 @@ export function TripStep(props: TripStepProps) {
     e.preventDefault()
     onNext()
   }
-  const days = check?.quote.days ?? 0
+  const days = check && !check.problem ? check.quote.days : 0
   return (
     <form noValidate onSubmit={onSubmit} onKeyDown={(e) => moveOnEnter(e, onNext)} className="space-y-6">
       <StepHeading headingRef={headingRef}>Your trip</StepHeading>
@@ -77,9 +77,11 @@ export function TripStep(props: TripStepProps) {
                 <p className="font-display text-[17px] font-bold text-asphalt">{dayLabel(start)}</p>
               </div>
               <span className="flex flex-col items-center gap-1 px-1">
-                <span className="font-display text-[12px] font-bold tabular-nums text-sand-ink">
-                  {days} {days === 1 ? 'day' : 'days'}
-                </span>
+                {days > 0 ? (
+                  <span className="font-display text-[12px] font-bold tabular-nums text-sand-ink">
+                    {days} {days === 1 ? 'day' : 'days'}
+                  </span>
+                ) : null}
                 <span aria-hidden="true" className="h-[2px] w-12 bg-[repeating-linear-gradient(90deg,#0B0B0C_0_6px,transparent_6px_10px)] opacity-60 sm:w-20" />
               </span>
               <div className="text-right">

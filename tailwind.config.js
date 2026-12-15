@@ -19,7 +19,7 @@
  * Text pairs (fg on bg = ratio):
  *   line     on asphalt 17.84 | black 19.05 | asphalt.800 16.69 | asphalt.700 15.42 | blue 9.22 | sign.green 5.89
  *   silver   on asphalt  8.42 | black  8.99 | asphalt.800  7.87 | asphalt.700  7.28
- *   silver.light on asphalt 12.23 | black 13.03
+ *   silver.light on asphalt 12.23 | black 13.06
  *   silver.deep  on asphalt  6.12 | black  6.54 | asphalt.800  5.73
  *   blue.tint on asphalt 8.13 | black 8.68 | asphalt.800 7.61
  *   blue.glow on asphalt 5.83 | black 6.22
@@ -53,7 +53,7 @@ export default {
         },
         silver: {
           DEFAULT: '#A9AAA6', // logo silver; 8.42 on asphalt, 8.99 on black
-          light: '#CCCCCA', // 12.23 on asphalt, 13.03 on black
+          light: '#CCCCCA', // 12.23 on asphalt, 13.06 on black
           deep: '#8F908C', // 6.12 on asphalt, 6.54 on black: smallest secondary text on dark
         },
         blue: {

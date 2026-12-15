@@ -184,7 +184,7 @@ function Footer() {
             ))}
           </ul>
           <h2 className="t-label mt-7 text-silver-deep">Email</h2>
-          <a href={mailtoHref(siteConfig.email)} className="link mt-2 inline-block break-all text-[0.9375rem]">
+          <a href={mailtoHref(siteConfig.email)} className="link mt-2 inline-block break-words text-[0.9375rem]">
             {siteConfig.email}
           </a>
         </div>

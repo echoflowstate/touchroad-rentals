@@ -151,7 +151,7 @@ export function ContactBand({ className = '' }: ContactBandProps) {
       ))}
       <div className="flex flex-col rounded-2xl p-5 ring-1 ring-inset ring-[var(--rule)] md:col-span-2 md:p-6 lg:col-span-1">
         <p className="t-label ink-2">Email</p>
-        <p className="mt-2 break-all font-display text-[1.25rem] font-bold leading-tight md:text-[1.4rem]">{email}</p>
+        <p className="mt-2 break-words font-display text-[1.25rem] font-bold leading-tight md:text-[1.4rem]">{email}</p>
         <div className="mt-auto pt-5">
           <ExternalButton href={mailtoHref(email)} icon="mail" size="lg" variant="secondary" full aria-label={`Email ${email}`}>
             Email

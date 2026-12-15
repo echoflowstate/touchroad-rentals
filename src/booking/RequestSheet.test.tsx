@@ -1,6 +1,7 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ALERT_FIELDS } from '../shared/alert'
+import { addDays } from '../shared/dates'
 import { money } from '../shared/format'
 import { quoteTrip, RANGE_PROBLEM_TEXT } from '../shared/state'
 import type { PublicState } from '../shared/types'
@@ -21,7 +22,7 @@ import {
   START,
 } from './testkit'
 
-const DETAILS = { name: 'Sam Rivers', mobile: '5552340199', email: 'sam@example.com', note: 'Flight 123' }
+const DETAILS = { name: 'Sam Rivers', mobile: '2025550134', email: 'sam@example.com', note: 'Flight 123' }
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -320,7 +321,7 @@ describe('keyboard and the honeypot', () => {
     await user.click(screen.getByLabelText('Name'))
     await user.keyboard('Sam{Enter}')
     expect(screen.getByLabelText('Mobile')).toHaveFocus()
-    await user.keyboard('5552340199{Enter}')
+    await user.keyboard('2025550134{Enter}')
     expect(screen.getByLabelText('Email')).toHaveFocus()
   })
 
@@ -355,6 +356,18 @@ describe('the Trip step', () => {
     expect(within(sheet).getByText(siteConfig.spots[1].note as string)).toBeInTheDocument()
     expect(within(sheet).queryByRole('checkbox', { name: /Prepaid refuel/ })).toBeNull()
     expect(within(sheet).getByText(siteConfig.copy.addOnsNote)).toBeInTheDocument()
+  })
+
+  it('shows the problem in words and never a $0 total when the dates are not a trip', async () => {
+    window.sessionStorage.setItem(siteConfig.storageKeys.trip, JSON.stringify({ start: START, end: addDays(START, 120), spot: 'vps', addOns: [] }))
+    mockFetch({})
+    renderSheet()
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).getByRole('alert')).toHaveTextContent(RANGE_PROBLEM_TEXT.TOO_LONG)
+    expect(sheet.textContent).not.toMatch(/\$0\b/)
+    expect(sheet.textContent).not.toMatch(/\b0 days\b/)
+    expect(within(sheet).getByText('Change dates to see a total')).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Next' })).toBeDisabled()
   })
 
   it('asks the car page to change dates', async () => {

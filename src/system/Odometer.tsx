@@ -25,7 +25,7 @@ export interface OdometerProps {
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
 
 export interface Glyph {
-  /** Stable per place, counted from the right, so units keep their cell. */
+  /** Stable per place, counted from the right, so units keep their cell. The $ has one key. */
   key: string
   ch: string
   digit: boolean
@@ -41,7 +41,9 @@ export function glyphs(text: string): { whole: Glyph[]; cents: Glyph[] } {
     return chars.map((ch, i) => {
       const digit = ch >= '0' && ch <= '9'
       const place = chars.length - i
-      return { key: `${prefix}${digit ? 'd' : `s${ch}`}${place}`, ch, digit }
+      // The sign and the $ keep one cell however long the number grows; they slide, never fade.
+      const key = ch === '$' || ch === '-' ? `${prefix}${ch}` : `${prefix}${digit ? 'd' : `s${ch}`}${place}`
+      return { key, ch, digit }
     })
   }
   return { whole: toGlyphs(wholeText, 'w'), cents: toGlyphs(centsText, 'c') }

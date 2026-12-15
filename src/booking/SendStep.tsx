@@ -86,7 +86,7 @@ export function SendStep({ headingRef, car, check, spot, values, notice, onEdit,
         </div>
       ) : null}
 
-      <QuoteLines quote={quote} />
+      {problem ? null : <QuoteLines quote={quote} />}
 
       <div className="grid gap-3 md:grid-cols-2">
         <SummaryBlock title="Trip" onEdit={() => onEdit('trip')} editLabel="Edit trip">
