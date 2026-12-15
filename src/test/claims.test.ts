@@ -7,7 +7,7 @@ declare const process: { cwd(): string }
 
 const ROOT = process.cwd()
 const SCAN_DIRS = ['src', 'public', 'scripts', 'netlify']
-const SCAN_FILES = ['index.html', 'netlify.toml', 'README.md']
+const SCAN_FILES = ['index.html', 'netlify.toml', 'README.md', 'package.json']
 const SKIP_DIRS = ['node_modules', 'dist', '.git', '.netlify']
 const BINARY = /\.(png|jpe?g|gif|ico|webp|avif|woff2?|ttf|otf|eot|mp4|pdf|zip|bin)$/i
 const SELF = 'src/test/claims.test.ts'

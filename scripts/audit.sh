@@ -8,7 +8,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-SCAN=(src public index.html netlify.toml scripts README.md netlify)
+SCAN=(src public index.html netlify.toml scripts README.md netlify package.json)
 SHIP=(src public index.html netlify.toml netlify)
 SELF_TEST='claims.test.ts'
 FAIL=0

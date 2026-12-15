@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Touch Road Rentals - web preview of a peer-to-peer car rental marketplace on the Emerald Coast.",
+  "description": "Touch Road Rentals - book direct: five cars in Destin, Florida.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -12,8 +12,10 @@
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "brand": "node scripts/make-brand.mjs",
-    "og": "node scripts/make-og.mjs",
+    "audit": "bash scripts/audit.sh",
+    "media": "node scripts/media.mjs",
+    "brand": "node scripts/brand.mjs && node scripts/owner-icons.mjs",
+    "poster": "node scripts/poster.mjs",
     "shots": "node scripts/shots.mjs"
   },
   "dependencies": {
