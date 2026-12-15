@@ -968,3 +968,197 @@
     transform: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Motion: reveals, entrances, the route fade, sheen. Owner: SYSTEM.    */
+/* Plain CSS (outside the layers), so nothing here is ever purged.      */
+/* Every 3D turn exists only while it animates: at rest all is flat.    */
+/* Reduced motion: the base rule ends every animation at once, and the  */
+/* reveal never hides anything (html.reveal-on is not set).             */
+/* ------------------------------------------------------------------ */
+
+/* Reveal (src/system/reveal.ts): hidden until first on screen. */
+.reveal-on [data-reveal]:not([data-shown]) {
+  opacity: 0;
+}
+[data-reveal][data-shown='in'] {
+  animation-duration: 900ms;
+  animation-timing-function: var(--ease-road);
+  animation-fill-mode: backwards;
+  animation-delay: var(--reveal-d, 0ms);
+}
+[data-reveal='rise'][data-shown='in'] {
+  animation-name: reveal-rise;
+}
+/* Silver type is lit by a fixed background: it only fades, a transform would shift its light. */
+[data-reveal='fade'][data-shown='in'] {
+  animation-name: reveal-fade;
+  animation-duration: 1200ms;
+}
+[data-reveal='sign'][data-shown='in'] {
+  animation-name: reveal-sign;
+  animation-duration: 1250ms;
+  transform-origin: 50% 0;
+}
+[data-reveal='flip'][data-shown='in'] {
+  animation-name: reveal-flip;
+  animation-duration: 1000ms;
+}
+[data-reveal='plate'][data-shown='in'] {
+  animation-name: reveal-plate;
+  animation-duration: 700ms;
+  animation-timing-function: var(--ease-metal);
+}
+[data-reveal='wipe'][data-shown='in'] {
+  animation-name: reveal-wipe;
+  animation-duration: 1400ms;
+}
+
+/* Entrances: played on mount, delayed by --d (the hero). */
+.enter,
+.enter-fade,
+.enter-sign,
+.enter-word {
+  animation-duration: 1000ms;
+  animation-timing-function: var(--ease-road);
+  animation-fill-mode: backwards;
+  animation-delay: var(--d, 0ms);
+}
+.enter {
+  animation-name: reveal-rise;
+}
+.enter-fade {
+  animation-name: reveal-fade;
+  animation-duration: 1300ms;
+}
+.enter-sign {
+  animation-name: reveal-sign;
+  animation-duration: 1300ms;
+  transform-origin: 50% 0;
+}
+.enter-word {
+  display: inline-block;
+  animation-name: enter-word;
+  animation-duration: 1100ms;
+}
+
+/* A new page fades in (opacity only: fixed bars inside a page keep their place). */
+.route-in {
+  animation: reveal-fade 420ms var(--ease-metal) backwards;
+}
+/* A new step in a sheet. */
+.step-in {
+  animation: step-in 360ms var(--ease-metal) backwards;
+}
+
+/* A card's sheen: a soft light that follows the pointer across it (fine pointers only). */
+.card-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 22rem at var(--mx, 50%) var(--my, 0%),
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.06) 38%,
+    rgba(255, 255, 255, 0) 62%
+  );
+  opacity: 0;
+  transition: opacity 350ms var(--ease-metal);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover > .card-sheen {
+    opacity: 1;
+  }
+  /* The action button catches the light as the pointer arrives. */
+  .btn-primary {
+    overflow: hidden;
+  }
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      rgba(255, 255, 255, 0) 30%,
+      rgba(255, 255, 255, 0.24) 47%,
+      rgba(255, 255, 255, 0.06) 55%,
+      rgba(255, 255, 255, 0) 68%
+    );
+    transform: translateX(-110%);
+  }
+  .btn-primary:hover:not(:disabled):not([aria-disabled='true'])::before {
+    transform: translateX(110%);
+    transition: transform 850ms var(--ease-road);
+  }
+}
+
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Swings down from its top edge and settles, the way a sign does on its hangers. */
+@keyframes reveal-sign {
+  0% {
+    opacity: 0;
+    transform: perspective(760px) rotateX(-64deg);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+  42% {
+    opacity: 1;
+  }
+  58% {
+    transform: perspective(760px) rotateX(5deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  80% {
+    transform: perspective(760px) rotateX(-1.6deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes reveal-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) rotateY(-80deg);
+  }
+  45% {
+    opacity: 1;
+  }
+}
+@keyframes reveal-plate {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+}
+@keyframes reveal-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes enter-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em) rotate(1.5deg);
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

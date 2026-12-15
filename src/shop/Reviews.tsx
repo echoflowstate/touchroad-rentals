@@ -32,7 +32,11 @@ export function ReviewCard({ review, showCar = false }: { review: Review; showCa
   const long = review.text.length > LONG
   const car = showCar ? getCar(review.carId) : undefined
   return (
-    <li className="flex break-inside-avoid flex-col rounded-[1rem] bg-sand-50 p-5 ring-1 ring-sand-300 md:p-6" data-review={review.id}>
+    <li
+      className="flex break-inside-avoid flex-col rounded-[1rem] bg-sand-50 p-5 ring-1 ring-sand-300 md:p-6"
+      data-review={review.id}
+      data-reveal="rise"
+    >
       <figure className="flex flex-1 flex-col">
         <blockquote id={textId} className={`t-body whitespace-pre-line text-asphalt ${long && !open ? 'clamp-5' : ''}`}>
           {review.text}

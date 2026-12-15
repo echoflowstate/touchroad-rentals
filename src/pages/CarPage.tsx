@@ -5,7 +5,7 @@
  * Request opens BOOKING's sheet. Prices come from quoteTrip only.
  * Owner: SHOP.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { RequestSheet } from '../booking/RequestSheet'
 import { getCar, type Car } from '../data/fleet'
@@ -88,10 +88,18 @@ function CarView({ car }: { car: Car }) {
             </Link>
             <div className="mt-3 flex flex-col gap-6 md:flex-row md:items-end md:justify-between lg:flex-col lg:items-start">
               <div className="min-w-0 max-w-2xl">
-                <p className="t-label text-silver">{car.carClass}</p>
-                <h1 className="t-h1 mt-2 lg:text-[3rem]">{car.title}</h1>
-                <p className="t-lede mt-3 text-silver-light">{car.line}</p>
-                <RatingLine car={car} className="mt-4 text-line" />
+                <p className="enter t-label text-silver" style={enterAt(60)}>
+                  {car.carClass}
+                </p>
+                <h1 className="enter t-h1 mt-2 lg:text-[3rem]" style={enterAt(130)}>
+                  {car.title}
+                </h1>
+                <p className="enter t-lede mt-3 text-silver-light" style={enterAt(220)}>
+                  {car.line}
+                </p>
+                <div className="enter" style={enterAt(300)}>
+                  <RatingLine car={car} className="mt-4 text-line" />
+                </div>
               </div>
               <PricePlate label="PER DAY" amount={settings.basePrice} size="md" className="shrink-0 self-start md:self-end lg:self-start" />
             </div>
@@ -134,4 +142,9 @@ function CarView({ car }: { car: Car }) {
       <RequestSheet carId={car.id} open={requesting} onClose={() => setRequesting(false)} onChangeDates={changeDates} />
     </>
   )
+}
+
+/** An entrance delay for the .enter classes (index.css): the title block rises in after the photo. */
+function enterAt(ms: number): CSSProperties {
+  return { '--d': `${ms}ms` } as CSSProperties
 }

@@ -18,6 +18,7 @@ import { ExternalButton } from './Button'
 import { Icon, type IconName } from './icons'
 import { Logo } from './Logo'
 import { prefersReducedMotion } from './motion'
+import { startReveal } from './reveal'
 
 export const NAV = [
   { to: '/#cars', label: 'Cars' },
@@ -229,6 +230,8 @@ function Footer() {
 
 export function SiteShell() {
   useEffect(() => startBeam(), [])
+  useEffect(() => startReveal(), [])
+  const { pathname } = useLocation()
   return (
     <div className="flex min-h-screen flex-col bg-asphalt pb-[var(--tabbar-h)] text-line md:pb-0">
       <a
@@ -240,9 +243,12 @@ export function SiteShell() {
       <Ribbon />
       <Header />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
-        <Suspense fallback={<div className="min-h-[70vh] bg-asphalt" aria-busy="true" />}>
-          <Outlet />
-        </Suspense>
+        {/* Each page fades in as it arrives; a hash on the same page keeps it. */}
+        <div key={pathname} className="route-in">
+          <Suspense fallback={<div className="min-h-[70vh] bg-asphalt" aria-busy="true" />}>
+            <Outlet />
+          </Suspense>
+        </div>
       </main>
       <Footer />
       <TabBar />

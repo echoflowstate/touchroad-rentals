@@ -13,7 +13,7 @@ import { FactPlate, GuideSign } from '../system/signs'
 export function CarFacts({ car }: { car: Car }) {
   return (
     <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
-      <section aria-labelledby="facts-title">
+      <section aria-labelledby="facts-title" data-reveal="rise">
         <h2 id="facts-title" className="t-h3">
           Facts
         </h2>
@@ -39,7 +39,7 @@ export function CarFacts({ car }: { car: Car }) {
         </dl>
       </section>
 
-      <section aria-labelledby="features-title" className="lg:row-span-2">
+      <section aria-labelledby="features-title" className="lg:row-span-2" data-reveal="rise">
         <h2 id="features-title" className="t-h3">
           Features
         </h2>
@@ -53,7 +53,7 @@ export function CarFacts({ car }: { car: Car }) {
         </ul>
       </section>
 
-      <section aria-labelledby="addons-title">
+      <section aria-labelledby="addons-title" data-reveal="rise">
         <h2 id="addons-title" className="t-h3">
           Add-ons
         </h2>

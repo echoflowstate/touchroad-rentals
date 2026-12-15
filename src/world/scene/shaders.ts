@@ -20,6 +20,8 @@ uniform vec3 uBeamRight;
 uniform vec3 uBeamUp;
 uniform vec2 uBeamSpread;
 uniform float uBeamI;
+uniform float uSpill;
+uniform float uBeamCap;
 uniform vec3 uBeamColor;
 uniform vec3 uGlowDir;
 
@@ -117,8 +119,13 @@ vec3 beamLight(vec3 P, vec3 N, out vec3 L, out float r) {
   // Like a real low beam: a firm edge on the far side, a long soft spill toward the car.
   a /= vec2(uBeamSpread.x, uBeamSpread.y * (a.y > 0.0 ? 1.8 : 1.25));
   float q = dot(a, a);
-  float profile = exp(-3.0 * q) * 0.58 + exp(-0.9 * q) * 0.30 + exp(-0.22 * q) * 0.12;
-  return uBeamColor * (uBeamI * profile * max(dot(N, L), 0.0) / r2);
+  // The hot spot keeps its brightness wherever it is aimed. The wide spill is the
+  // lamp's own (uSpill), so aiming far never floods the road at the viewer's feet.
+  float profile = exp(-3.0 * q) * 0.62 + (exp(-0.9 * q) * 0.27 + exp(-0.22 * q) * 0.11) * uSpill;
+  float e = uBeamI * profile * max(dot(N, L), 0.0) / r2;
+  // Like film, not paper: past the pool's own level the light rolls off instead of burning white.
+  e = uBeamCap * (1.0 - exp(-e / max(uBeamCap, 1e-4)));
+  return uBeamColor * e;
 }
 
 /** Light returned toward its source: 1 when the lamp sits on the line of sight. width in radians. */
@@ -245,10 +252,18 @@ void main() {
   // Sand first: it shapes the surface (height, normal) for everything else.
   float cov = sandCover(rs);
   // The tongues add a few millimetres per pixel only (shading, never the silhouette).
-  float sandH = sandLift(rs) + cov * 0.004;
+  float lift = sandLift(rs);
+  float sandH = lift + cov * 0.004;
   vec3 P = vec3(vFlat.x, sandH, vFlat.z);
-  vec3 Ngeo = normalize(cross(dFdx(P), dFdy(P)));
-  Ngeo *= sign(Ngeo.y + 1e-6);
+  // The sand's slope from its own height field, filtered to the pixel's footprint. Screen-space
+  // derivatives would shade it in 2x2 blocks and stair-step it under the beam.
+  vec3 Ngeo = vec3(0.0, 1.0, 0.0);
+  if (abs(u) > ROAD_EDGE - 2.2) {
+    float e = clamp(foot * 1.5, 0.03, 4.0);
+    float hu = sandLift(rs + vec2(e, 0.0));
+    float hs = sandLift(rs + vec2(0.0, e));
+    Ngeo = normalize(vec3(-(hu - lift) / e, 1.0, (hs - lift) / e));
+  }
   vec3 V = normalize(uCam - P);
   float dist = length(uCam - P);
   vec3 Lf;
@@ -259,14 +274,17 @@ void main() {
   // ---------------------------------------------------------------- asphalt
   // Aggregate: rounded stones in dark binder (Voronoi, 1.3 cm). Contrast falls
   // as the pixel grows, so the far road reads as fine grain, never as noise.
-  // Stones per pixel: their average varies less as more of them fall in one pixel.
-  float perPixel = max(1.0, fw.x * STONE * 1.3) * max(1.0, fw.y * STONE * 1.3);
-  float stoneK = inversesqrt(perPixel) * (1.0 - smoothstep(4.0, 9.0, perPixel));
+  // Stones per pixel along the coarser axis. A stone shows only while it covers a few
+  // pixels; smaller, it would alias into pixel noise that crawls as the road moves, so it
+  // fades into the filtered grain first. Glints last a little longer, as single sparks.
+  float sp = foot * STONE;
+  float stoneK = 1.0 - smoothstep(0.16, 0.5, sp);
+  float glintK = 1.0 - smoothstep(0.25, 0.8, sp);
   float stone = 0.36;
   float stoneId = 0.5;
   vec2 tilt = vec2(0.0);
   float glint = 0.0;
-  if (stoneK > 0.02 && uDetail > 0.5) {
+  if (glintK > 0.02 && uDetail > 0.5) {
     vec2 p = rs * STONE;
     vec2 n = floor(p);
     vec2 f = fract(p);
@@ -285,23 +303,25 @@ void main() {
     }
     vec3 id = hash32(mc + 19.0);
     float body = smoothstep(0.04, 0.26, sqrt(d2) - sqrt(d1)) * step(0.16, id.x);
-    stone = mix(0.36, body * (0.55 + 0.45 * id.y), stoneK);
+    stone = mix(0.36, body * (0.6 + 0.4 * id.y), stoneK * 0.7);
     stoneId = id.z;
-    tilt = -mr * body * 0.9 * stoneK;
+    tilt = -mr * body * 0.6 * stoneK;
     // A few stones carry a crystal face that flashes back at the lamp.
-    if (uDetail > 1.5 && id.y > 0.93 && lit > 1e-5) {
+    if (uDetail > 1.5 && id.y > 0.975 && lit > 1e-5) {
       vec2 off = (-mr - (hash22(mc + 41.0) - 0.5) * 0.6) / STONE;
       vec2 rad = max(vec2(0.0011), fw * 0.6);
       float pin = exp(-dot(off / rad, off / rad)) * (0.0011 * 0.0011) / (rad.x * rad.y);
-      glint = pin * pow(fract(id.y * 7.13 + id.z * 3.7), 3.0) * body * stoneK;
+      glint = pin * pow(fract(id.y * 7.13 + id.z * 3.7), 3.0) * body * glintK;
     }
-  } else if (stoneK > 0.02) {
+  } else if (glintK > 0.02) {
     // The cheapest step keeps a grain: one noise tap at stone scale instead of the cells.
     float g = vnoise(rs * STONE);
-    stone = mix(0.36, smoothstep(0.2, 0.8, g) * 0.75, stoneK);
-    stoneId = hash12(floor(rs * STONE * 0.5));
+    stone = mix(0.36, smoothstep(0.15, 0.85, g) * 0.7, stoneK * 0.6);
+    stoneId = vnoise(rs * STONE * 0.5 + 13.0);
   }
   float fines = fbm3(rs * 230.0, foot * 230.0);
+  // Grit a few stones across: what the eye still reads as texture once single stones are too small to show.
+  float grit = fbm3(rs * 34.0 + 5.0, foot * 34.0);
   float blotch = fbm3(rs * vec2(0.9, 0.35) + 3.0, foot * 0.9);
   float age = fbm3(rs * vec2(0.22, 0.06) + 8.0, foot * 0.22);
 
@@ -331,8 +351,8 @@ void main() {
 
   vec3 rock = mix(vec3(0.090, 0.088, 0.085), vec3(0.074, 0.077, 0.082), stoneId) * (0.8 + 0.4 * blotch);
   vec3 asphalt = mix(vec3(0.036, 0.036, 0.037), rock, stone);
-  asphalt *= (0.82 + 0.36 * fines) * mix(1.0, 1.18, wheel) * mix(1.0, 0.72, drip) * (0.85 + 0.3 * age);
-  asphalt = mix(asphalt, asphalt * 0.5 + vec3(0.006), patchK);
+  asphalt *= (0.82 + 0.36 * fines) * (0.8 + 0.4 * grit) * mix(1.0, 1.18, wheel) * mix(1.0, 0.72, drip) * (0.85 + 0.3 * age);
+  asphalt = mix(asphalt, asphalt * 0.72 + vec3(0.004), patchK);
   asphalt = mix(asphalt, vec3(0.010), tar);
   float rough = mix(mix(0.8, 0.6, wheel), 0.7, patchK);
   rough = mix(rough, 0.42, tar);
@@ -364,10 +384,10 @@ void main() {
   // ---------------------------------------------------------------- sand
   float sandAmt = 0.0;
   float rip = 0.0;
-  vec3 sand = vec3(0.50, 0.47, 0.42);
+  vec3 sand = vec3(0.265, 0.246, 0.218);
   if (cov > 0.0) {
     vec2 q = windSpace(rs);
-    float rippleK = 1.0 - smoothstep(0.25, 0.7, foot / 0.085);
+    float rippleK = (1.0 - smoothstep(0.12, 0.4, foot / 0.085)) * 0.7;
     float warp = vnoise(q * vec2(1.5, 4.0)) * 5.0 + vnoise(q * vec2(0.4, 1.2) + 4.0) * 7.0;
     rip = cos(q.x / 0.085 * 6.2832 + warp) * rippleK * smoothstep(0.45, 0.95, cov);
     // Thin sand lies in the gaps between stones first, and thins out grain by grain.
@@ -384,7 +404,9 @@ void main() {
 
   // ---------------------------------------------------------------- material
   vec3 albedo = mix(asphalt, vec3(0.70, 0.70, 0.67), paintCov);
-  albedo = mix(albedo, sand, sandAmt);
+  // Wind-blown dust greys the asphalt next to the drifts, so sand never meets road as a cut edge.
+  float dust = smoothstep(0.0, 0.6, cov) * (1.0 - sandAmt) * 0.35;
+  albedo = mix(albedo, sand, sandAmt + dust);
   albedo = mix(albedo, mix(vec3(0.16, 0.16, 0.15), vec3(0.03, 0.03, 0.12), clamp(rpmB, 0.0, 1.0)), clamp(rpm, 0.0, 1.0));
   rough = mix(mix(rough, 0.55, paintCov), 0.92, sandAmt);
 
@@ -405,9 +427,9 @@ void main() {
     vec3 gh = hash32(floor(gp) + 3.0);
     vec2 go = fract(gp) - gh.xy;
     vec2 grad = max(vec2(0.25), fw * 252.0);
-    sandGlint = step(0.965, gh.z) * exp(-dot(go / grad, go / grad) * 4.0) * (0.0625 / (grad.x * grad.y));
+    sandGlint = step(0.985, gh.z) * exp(-dot(go / grad, go / grad) * 4.0) * (0.0625 / (grad.x * grad.y));
   }
-  col += Eflat * (glint * 9.0 + sandGlint * sandAmt * 1.6) * near;
+  col += Eflat * (glint * 3.2 + sandGlint * sandAmt * 0.7) * near;
 
   // ---------------------------------------------------------------- the sky
   float ndv = max(dot(N, V), 1e-3);

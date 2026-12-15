@@ -4,7 +4,8 @@
  * the chosen dates with the old total crossed out and the discount named and
  * explained. A DEAL diamond only on a real deal. A car taken on the dates says
  * so plainly. The whole card goes to the car page; on desktop it leans toward
- * the pointer (at most 3 degrees, flat at rest).
+ * the pointer (at most 4 degrees, flat at rest), a sheen follows the pointer
+ * and the photo eases closer. It rises into place the first time it is seen.
  * Owner: SHOP.
  */
 import { useRef, type PointerEvent } from 'react'
@@ -17,7 +18,7 @@ import { CarFrame, PHONE_CARD_MAX } from './Photo'
 import { totalFoot } from './quoteView'
 import { ratingText } from './words'
 
-const MAX_LEAN = 3
+const MAX_LEAN = 4
 
 export function FleetCard({ row }: { row: FleetRow }) {
   const { car, check, available, deal } = row
@@ -34,7 +35,10 @@ export function FleetCard({ row }: { row: FleetRow }) {
     const r = el.getBoundingClientRect()
     const dx = Math.max(-1, Math.min(1, (e.clientX - r.left) / (r.width / 2) - 1))
     const dy = Math.max(-1, Math.min(1, (e.clientY - r.top) / (r.height / 2) - 1))
-    el.style.transform = `perspective(1100px) rotateX(${(-dy * MAX_LEAN).toFixed(2)}deg) rotateY(${(dx * MAX_LEAN).toFixed(2)}deg)`
+    el.style.transform = `perspective(1100px) rotateX(${(-dy * MAX_LEAN).toFixed(2)}deg) rotateY(${(dx * MAX_LEAN).toFixed(2)}deg) translateY(-4px)`
+    // The sheen sits at the pointer, a little above it, like light on a lacquered panel.
+    el.style.setProperty('--mx', `${(((dx + 1) / 2) * 100).toFixed(1)}%`)
+    el.style.setProperty('--my', `${(((dy + 1) / 2) * 100 - 18).toFixed(1)}%`)
   }
   const onLeave = () => {
     if (card.current) card.current.style.transform = ''
@@ -52,7 +56,9 @@ export function FleetCard({ row }: { row: FleetRow }) {
       }`}
       data-car={car.id}
       data-available={available ? 'true' : 'false'}
+      data-reveal="rise"
     >
+      {lean ? <span aria-hidden="true" className="card-sheen" /> : null}
       <CarFrame
         carId={car.id}
         title={car.title}
@@ -60,7 +66,9 @@ export function FleetCard({ row }: { row: FleetRow }) {
         sizes="(min-width: 1280px) 380px, (min-width: 768px) 46vw, 92vw"
         phoneMax={PHONE_CARD_MAX}
         alt=""
-        imgClassName={`transition-[opacity,filter] duration-200 ease-metal ${available ? '' : 'opacity-60 grayscale-[35%]'}`}
+        imgClassName={`transition-[opacity,filter,transform] duration-200 ease-metal ${
+          lean ? 'group-hover:scale-[1.045] group-hover:duration-700' : ''
+        } ${available ? '' : 'opacity-60 grayscale-[35%]'}`}
       >
         {deal && q ? <DealDiamond size="sm" label={dealLabel} className="absolute left-3 top-3" /> : null}
         {!available && check?.problem ? (

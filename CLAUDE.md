@@ -114,7 +114,7 @@ src/server/              the API: router, Blobs stores, owner sign-in, requests,
 netlify/functions/api.mts  the one function at /api/*
 src/world/               the WebGL road (lazy), the beam (light contract), the poster
 src/client/ src/state/   browser API calls; live state and the picked trip
-src/system/              tokens in use: signs, plates, shell, sheet, odometer, shared sections
+src/system/              tokens in use: signs, plates, shell, sheet, odometer, shared sections, reveal
 src/shop/ src/pages/     home, fleet, car page, gallery, price calendar, reviews, info pages
 src/booking/             request sheet, sent and failed states, Trips, email alert post
 src/owner/               the owner app at /owner (lazy), push on the phone; public/owner-sw.js
