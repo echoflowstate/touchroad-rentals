@@ -52,9 +52,11 @@ export function QuoteLines({ quote }: { quote: Quote }) {
               <span className="block font-medium">
                 {g.count} {dayWord(g.count)} x {money(g.price)}
               </span>
-              <span className="block text-[13px] text-sand-ink">
-                {g.count === 1 ? shortDate(g.first.date) : `${shortDate(g.first.date)} - ${shortDate(g.last.date)}`}
-              </span>
+              {groups.length > 1 ? (
+                <span className="block text-[13px] text-sand-ink">
+                  {g.count === 1 ? shortDate(g.first.date) : `${shortDate(g.first.date)} - ${shortDate(g.last.date)}`}
+                </span>
+              ) : null}
             </dt>
             <dd className="shrink-0 font-display font-bold tabular-nums">{money(g.amount)}</dd>
           </div>

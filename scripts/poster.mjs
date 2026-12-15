@@ -4,14 +4,19 @@
  * rest, where the live scene starts) and writes the committed images that
  * RoadStage paints first. Owner: WORLD.
  *
- *   node scripts/poster.mjs                 starts its own dev server
- *   node scripts/poster.mjs http://host:p   uses a running dev server
+ *   node scripts/poster.mjs                       starts its own dev server
+ *   node scripts/poster.mjs http://host:p         uses a running dev server
+ *   node scripts/poster.mjs [url] road-m road-p   only the frames named
  *
- * Writes src/world/poster/road-1600.{avif,webp}, road-800.{avif,webp} (16:10)
- * and road-p-720.{avif,webp} (9:16, for phones held upright). Each frame is
- * rendered at twice the size and downsampled, so paint edges and stone glints
- * are clean.
+ * Writes src/world/poster/road-1600.{avif,webp}, road-800.{avif,webp} (16:10),
+ * road-p-720.{avif,webp} (9:16, tablets held upright) and road-m-720.{avif,webp}
+ * (9:16, phones: framed for the ROAD band, the horizon at the fraction in
+ * frames.json, the beam where it rests in the band). The frames and their
+ * horizons live in src/world/poster/frames.json, which RoadStage reads to place
+ * the phone poster. Each frame is rendered at twice the size and downsampled,
+ * so paint edges and stone glints are clean.
  */
+import { readFileSync } from 'node:fs'
 import { mkdir, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
@@ -19,10 +24,9 @@ import sharp from 'sharp'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OUT = fileURLToPath(new URL('../src/world/poster/', import.meta.url))
-const FRAMES = [
-  { name: 'road', width: 1600, height: 1000, sizes: [1600, 800] },
-  { name: 'road-p', width: 720, height: 1280, sizes: [720] },
-]
+const FRAMES = Object.entries(JSON.parse(readFileSync(new URL('../src/world/poster/frames.json', import.meta.url), 'utf8'))).map(
+  ([name, frame]) => ({ name, ...frame }),
+)
 const SUPERSAMPLE = 2
 const AVIF = { quality: 50, effort: 7, chromaSubsampling: '4:2:0' }
 const WEBP = { quality: 72, effort: 6 }
@@ -52,7 +56,8 @@ async function renderFrame(browser, base, frame) {
     if (m.type() === 'error') problems.push(m.text())
   })
   const size = `${frame.width}x${frame.height}`
-  await page.goto(`${base}/src/world/scene/poster.html?still=${size}&ss=${SUPERSAMPLE}`)
+  const band = frame.band ? `&horizon=${frame.horizon}&beam=${frame.beam[0]},${frame.beam[1]},0.62` : ''
+  await page.goto(`${base}/src/world/scene/poster.html?still=${size}&ss=${SUPERSAMPLE}${band}`)
   try {
     await page.waitForFunction(() => window.__still, null, { timeout: 240_000 })
   } catch (error) {
@@ -81,11 +86,14 @@ async function write(png, frame) {
 
 async function main() {
   await mkdir(OUT, { recursive: true })
-  const given = process.argv[2]
+  const given = process.argv.slice(2).find((a) => /^https?:/.test(a))
+  const only = process.argv.slice(2).filter((a) => !/^https?:/.test(a))
+  const frames = only.length ? FRAMES.filter((f) => only.includes(f.name)) : FRAMES
+  if (!frames.length) throw new Error(`no frame named ${only.join(', ')}`)
   const server = given ? { url: given.replace(/\/$/, ''), close: async () => {} } : await devServer()
   const browser = await launch()
   try {
-    for (const frame of FRAMES) {
+    for (const frame of frames) {
       const png = await renderFrame(browser, server.url, frame)
       for (const line of await write(png, frame)) console.log(line)
     }

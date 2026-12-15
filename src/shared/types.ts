@@ -152,7 +152,7 @@ export interface RequestInput {
   website?: string
 }
 
-/** A stored request. Customer details live only here, in the requests store. */
+/** A stored request. Customer details live only here, in the requests store (and in the owners' alert email). */
 export interface BookingRequest {
   /** Long random URL-safe id. The customer's key, and the payment reference. */
   id: string

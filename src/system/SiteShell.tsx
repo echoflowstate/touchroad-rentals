@@ -73,9 +73,10 @@ function Header() {
   const main = siteConfig.phones[0]
   return (
     <header className="relative z-40 bg-black shadow-[0_1px_0_rgba(244,244,240,0.07)] md:sticky md:top-0">
-      <div className="wrap flex h-14 items-center gap-3 md:h-16">
+      <div className="wrap flex h-[60px] items-center gap-3 md:h-16">
+        {/* Phones: the logo 42 px tall in a 60 px row. From md up: 34 px, as it always was. Straight resizes only. */}
         <Link to="/" className="-ml-1.5 rounded p-1.5">
-          <Logo height={34} />
+          <Logo height={42} className="md:[&_img]:h-[34px] md:[&_img]:w-[112px]" />
         </Link>
         <nav aria-label="Main" className="ml-auto hidden md:block">
           <ul className="flex items-center gap-1 lg:gap-2">

@@ -30,6 +30,9 @@
  *   sand.ink on sand 6.65 | sand.50 7.00 | sand.200 5.93 | sign.white 7.42
  *   sunset.ink on sand 4.89
  *   sign.green on sand 5.83 (text and edges)
+ * Phone hero, words on the dusk sky (measured against the brightest pixel behind them, live scene with the
+ * glow at its brightest breath and the poster, at 390x664, 390x844 and 360x640, scrim included):
+ *   line headline 17.60 at worst | silver price promise (its darkest fill) 7.99 at worst
  * UI edges (non-text, 3.0 needed where they are the only cue):
  *   sign.green on asphalt 3.03 | asphalt.500 on asphalt 3.72 | blue.tint ring on asphalt 8.13 | blue ring on sand 9.12
  *   asphalt.600 on asphalt 1.38 and sand.300 on sand 1.34: decorative hairlines only, never the only cue.

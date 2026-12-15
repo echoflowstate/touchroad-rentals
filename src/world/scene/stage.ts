@@ -51,7 +51,17 @@ export interface StageStats {
   frames: number
 }
 
+/**
+ * Where the stage aims, written by the page and read each frame (a field read,
+ * no layout): on phones the horizon as a fraction of the host's height.
+ */
+export interface StageAim {
+  horizon: number | null
+}
+
 export interface MountOptions {
+  /** Phones: the horizon the page measured from its ROAD band. Null or absent: frame by aspect. */
+  aim?: StageAim
   /** Called once the first frame is on screen (the canvas then fades in). */
   onFirstFrame?: () => void
   /** For the measurement page: frame statistics every judged window. */
@@ -203,6 +213,19 @@ function run(lease: Lease): () => void {
   let drive = 0
   let driveTime = 0
   let restartAt = 0
+  let aimed: number | null | undefined
+
+  /** The horizon the scene frames, for the hero check (data-scene-horizon on the host). */
+  const markFraming = () => {
+    host.dataset.sceneHorizon = world.framing().horizon.toFixed(4)
+  }
+  const syncAim = () => {
+    const h = opts.aim?.horizon ?? null
+    if (h === aimed) return
+    aimed = h
+    world.setHorizon(h)
+    markFraming()
+  }
 
   const applySize = () => {
     const w = Math.max(1, host.clientWidth)
@@ -217,6 +240,7 @@ function run(lease: Lease): () => void {
     renderer.setSize(w, h, false)
     world.setSize(w, h, pr)
     world.setDetail(STEPS[s].detail)
+    markFraming()
   }
 
   const frame = (now: number) => {
@@ -227,6 +251,7 @@ function run(lease: Lease): () => void {
     const dt = last ? now - last : 0
     last = now
     if (dt > 0 && !opts.lockStep) quality.push(dt, now)
+    syncAim()
     applySize()
 
     const rect = canvas.getBoundingClientRect()
@@ -257,6 +282,7 @@ function run(lease: Lease): () => void {
       width: rect.width,
       height: rect.height,
       offset: offset + drive,
+      time: now / 1000,
     })
     world.render(renderer)
     cpu += (performance.now() - began - cpu) * 0.05
@@ -315,6 +341,7 @@ function run(lease: Lease): () => void {
   canvas.addEventListener('webglcontextrestored', onRestored)
 
   let live = true
+  syncAim()
   applySize()
   c.ready.then(() => {
     compiled = true
@@ -331,6 +358,7 @@ function run(lease: Lease): () => void {
     canvas.removeEventListener('webglcontextrestored', onRestored)
     canvas.style.opacity = '0'
     canvas.remove()
+    delete host.dataset.sceneHorizon
   }
 }
 
@@ -349,7 +377,8 @@ function easeTo(current: number, goal: number, vel: number, smoothTime: number, 
  * Render one still of the scene into a fresh canvas. By default the beam sits
  * at its resting point at its idle strength, exactly where the live scene
  * starts (that is the poster). `beam` (fractions of the frame) places it
- * elsewhere for proof stills. Returns a PNG data URL.
+ * elsewhere for proof stills. `horizon` frames it as on a phone (the ROAD
+ * band), as the phone poster is. Returns a PNG data URL.
  */
 export function renderStill(
   width: number,
@@ -357,12 +386,14 @@ export function renderStill(
   supersample = 1,
   beam: { x: number; y: number; strength: number } = { x: REST.x, y: REST.y, strength: IDLE_STRENGTH },
   step = 0,
+  horizon: number | null = null,
 ): string {
   const canvas = document.createElement('canvas')
   const renderer = makeRenderer(canvas)
   const world = createWorld()
   try {
     world.buildEnv(renderer)
+    world.setHorizon(horizon)
     renderer.setPixelRatio(supersample)
     renderer.setSize(width, height, false)
     world.setSize(width, height, supersample)

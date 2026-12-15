@@ -21,7 +21,7 @@
     --ease-road: cubic-bezier(0.33, 1, 0.68, 1);
     /* Phone tab bar height; 0 from md up. SHOP's request bar sits at bottom: var(--tabbar-h). */
     --tabbar-h: calc(64px + env(safe-area-inset-bottom, 0px));
-    --header-h: 56px;
+    --header-h: 60px;
     /* Microprismatic sheeting: a fine triangular lattice, barely there. */
     --sheeting-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13.856'%3E%3Cpath d='M0 0H8M0 6.928H8M0 0L8 13.856M8 0L0 13.856' stroke='%23fff' stroke-opacity='.075' stroke-width='.5' fill='none'/%3E%3C/svg%3E");
     --sheeting-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13.856'%3E%3Cpath d='M0 0H8M0 6.928H8M0 0L8 13.856M8 0L0 13.856' stroke='%23000' stroke-opacity='.045' stroke-width='.5' fill='none'/%3E%3C/svg%3E");
