@@ -92,10 +92,15 @@ bash scripts/audit.sh
 node scripts/media.mjs     # regenerate car photos and src/media/manifest.ts
 node scripts/brand.mjs     # favicon, touch icons, og.png from the logo
 node scripts/owner-icons.mjs   # the owner app's home-screen icons from the logo
-node scripts/poster.mjs    # re-render the road poster from the live scene
-OWNER_PASSCODE=choose-one node scripts/shots.mjs   # proof stills into proof/390 and proof/1440
+node scripts/poster.mjs    # re-render the road posters from the live scene (name frames to render only
+                     # those, e.g. road-m; frames and horizons in src/world/poster/frames.json)
+node scripts/hero-check.mjs   # after npm run build: the home hero at 390x664, 390x844, 360x640 (ROAD
+                     # band, nothing over it, fold, horizon, entrance timing) and md+ boxes against
+                     # scripts/hero-check.baseline.json (recorded on main; --record rewrites it)
+OWNER_PASSCODE=choose-one node scripts/shots.mjs   # proof stills into proof/390, proof/360, proof/1440
                      # (needs the site running under netlify dev with the same passcode; it wipes and
-                     # refills the LOCAL store with test data, and refuses any host but localhost)
+                     # refills the LOCAL store with test data, and refuses any host but localhost;
+                     # PROOF_OUT=dir writes elsewhere, to copy back only some stills)
 ```
 
 Running the whole site locally, functions and Blobs included:
@@ -103,6 +108,17 @@ Running the whole site locally, functions and Blobs included:
 ```bash
 OWNER_PASSCODE=choose-one netlify dev --offline     # http://localhost:8888
 ```
+
+## The hero on phones (the windshield)
+
+Below md the hero is three bands: SKY (headline, price promise), ROAD (a clear band: no text, control or
+image over it; 110 to 300 px, the room left on the first screen in svh), DASH (the compact trip sign in
+the thumb zone, the cars, then the hero line). The sizes are in `src/shop/shop.css`. RoadStage measures
+the band on resize and puts the horizon a quarter of the way down it, in the live scene, the phone poster
+(`road-m`) and the light's rest; the light sweeps the band once per visit. The scrim is at most 0.12 over
+the band; the words' AA ratios on the sky are in `tailwind.config.js`. From md up nothing changes:
+`node scripts/hero-check.mjs` checks all of it, including the entrance (headline by 500 ms, trip sign by
+900 ms, cars by 1200 ms after hero mount).
 
 ## Map
 
@@ -119,8 +135,8 @@ src/system/              tokens in use: signs, plates, shell, sheet, odometer, s
 src/shop/ src/pages/     home, fleet, car page, gallery, price calendar, reviews, info pages
 src/booking/             request sheet, sent and failed states, Trips, email alert post
 src/owner/               the owner app at /owner (lazy), push on the phone; public/owner-sw.js
-scripts/                 audit, media, brand, owner-icons, poster, shots
-proof/390 proof/1440     the proof stills (test data only)
+scripts/                 audit, media, brand, owner-icons, poster, shots, hero-check
+proof/390 proof/360 proof/1440   the proof stills (test data only)
 docs/BUILD-BRIEFS/       the build briefs and the reviews source text
 ```
 

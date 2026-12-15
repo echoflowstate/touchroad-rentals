@@ -79,10 +79,21 @@ async function serve() {
     console.error(`No build in ${DIR}/dist. Run npm run build first.`)
     process.exit(2)
   }
-  const child = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+  // vite itself (not through npx), so stopping it stops the server.
+  const vite = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
+  const child = spawn(process.execPath, [vite, 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
     cwd: DIR,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
+  // A server already on the port would answer for a different build: refuse.
+  try {
+    await fetch(BASE)
+    child.kill()
+    console.error(`Something already answers on ${BASE}; stop it or pass --port.`)
+    process.exit(2)
+  } catch {
+    // free, as it should be
+  }
   let output = ''
   child.stdout.on('data', (d) => (output += d))
   child.stderr.on('data', (d) => (output += d))

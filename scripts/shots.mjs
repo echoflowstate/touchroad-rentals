@@ -1,5 +1,6 @@
 /**
- * Proof stills into proof/<width>/ at 390 and 1440 wide.
+ * Proof stills into proof/<width>/ at 390 and 1440 wide, and the phone hero
+ * on a short phone screen (proof/390/29-hero-664) and a small phone (proof/360).
  *
  * Needs the whole site running locally, functions and Blobs included:
  *   OWNER_PASSCODE=choose-one netlify dev --offline
@@ -14,7 +15,9 @@
  * customer details ever appear in a still.
  *
  * Optional: BASE (default http://localhost:8888), CHROMIUM_PATH (a Chrome
- * binary when the installed Playwright has no browser of its own).
+ * binary when the installed Playwright has no browser of its own), PROOF_OUT
+ * (write somewhere else than proof/, e.g. to copy back only some stills; the
+ * folder is emptied first).
  */
 import { mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -23,7 +26,7 @@ import { chromium } from 'playwright'
 import sharp from 'sharp'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const OUT = join(ROOT, 'proof')
+const OUT = process.env.PROOF_OUT ? join(process.env.PROOF_OUT) : join(ROOT, 'proof')
 const BASE = process.env.BASE ?? 'http://localhost:8888'
 const PASSCODE = process.env.OWNER_PASSCODE
 const WIDTHS = [390, 1440]
@@ -362,7 +365,21 @@ try {
     await calm.close()
   }
 
-  console.log(`${count} stills in proof/`)
+  /* The phone hero (the windshield) on a short screen and on a small phone, as phones are: touch, mobile. */
+  for (const [width, height, folder, name] of [
+    [390, 664, 390, '29-hero-664'],
+    [360, 640, 360, '01-hero'],
+  ]) {
+    const phone = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+    const p = await phone.newPage()
+    watch(p, `hero ${width}x${height}`)
+    await p.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+    await p.waitForTimeout(3500)
+    await shot(p, folder, name, { settle: 900 })
+    await phone.close()
+  }
+
+  console.log(`${count} stills in ${OUT}`)
   if (errors.length) {
     console.log('Console errors:')
     for (const e of errors) console.log(`  ${e}`)
