@@ -113,7 +113,7 @@ export function Hero() {
             <div ref={setRoad} data-hero-road="" aria-hidden="true" className="hero-road md:hidden" />
           </div>
           <p
-            className="enter order-last mt-3 max-w-[33rem] text-[0.875rem] leading-snug text-silver md:mt-3 md:text-[1.0625rem] md:leading-normal"
+            className="hero-line enter order-last mt-3 max-w-[33rem] text-[0.875rem] leading-snug text-silver md:mt-3 md:text-[1.0625rem] md:leading-normal"
             style={entrance(LINE)}
           >
             {heroLine(count)}

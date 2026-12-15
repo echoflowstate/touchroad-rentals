@@ -39,6 +39,10 @@
   .hero-promise {
     font-size: clamp(1.0625rem, 9.33vw - 16.6px, 1.15rem);
   }
+  /* The hero line sits under the cars on phones, so it comes in after them. */
+  .hero-line {
+    --d: 560ms !important;
+  }
   /* The compact sign: about 216 px tall. */
   .trip-sign.sign-md {
     padding: 0.75rem 1rem;
