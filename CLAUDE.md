@@ -32,8 +32,9 @@ links for deposits. No other backend and no other accounts.
 9. **Speed:** first-load JS at most 200 KB gzipped (the lazy 3D chunk at most 250 KB, the owner chunk
    separate). Card photo on a phone at most 60 KB, gallery photo at most 200 KB, sizes always set.
    Phones: no blur filters or masks on large areas, no 3D transforms at rest, one WebGL context.
-10. **Privacy:** customer details live only in the requests store. Never in logs, the repo, analytics,
-    stills or push messages. No secrets in the repo.
+10. **Privacy:** customer details live only in the requests store and the owners' alert email (the
+    `booking-request` form). Never in logs, the repo, analytics, stills or push messages. No secrets in
+    the repo.
 11. **Gates:** `npm run build`, `npm test`, `npm run lint` and `bash scripts/audit.sh` all pass.
 
 ## Fact sources
