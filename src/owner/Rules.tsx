@@ -4,7 +4,7 @@
  * the shared quote(). Checked with validateRules, saved with PUT.
  * Owner: OWNER.
  */
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { FLEET } from '../data/fleet'
 import { addDays } from '../shared/dates'
 import { money } from '../shared/format'
@@ -16,7 +16,7 @@ import { ownerApi, problemText } from './api'
 import { useOwnerData, type OwnerSnapshot } from './data'
 import { Loaded, ScreenHeader } from './Shell'
 import { Button } from '../system/Button'
-import { cx, FOCUS, Glyph, Notice, NumberField, wholeNumber } from './ui'
+import { cx, FOCUS, Glyph, Notice, NumberField, WholeWords, wholeNumber } from './ui'
 
 /** The example car: the 2025 Explorer when the fleet has it. */
 const EXAMPLE_CAR: CarId = FLEET.find((c) => c.id === 'explorer-2025')?.id ?? FLEET[0].id
@@ -207,7 +207,7 @@ function priced(snapshot: OwnerSnapshot, rules: DiscountRules, start: ISODate, e
   })
 }
 
-function ExampleLine({ lead, q, floor }: { lead: string; q: Quote; floor: number }) {
+function ExampleLine({ lead, q, floor }: { lead: ReactNode; q: Quote; floor: number }) {
   return (
     <p className="text-line">
       {lead}:{' '}
@@ -252,7 +252,11 @@ function Example({
       {rules ? (
         <div className="mt-2 space-y-3">
           <ExampleLine
-            lead={`A ${days}-day trip on the ${car.title}`}
+            lead={
+              <>
+                A {days}-day trip on the <WholeWords text={car.title} />
+              </>
+            }
             q={priced(snapshot, rules, start, addDays(start, days), new Set())}
             floor={floor}
           />
