@@ -2,8 +2,9 @@
  * Quality stepping by measured frame time. Pure and DOM free, so it is tested
  * on its own. Owner: WORLD.
  *
- * Frames are judged in windows of `window` samples. A window that runs long
- * steps quality down at once. Stepping back up is careful: the frames must hit
+ * Frames are judged in windows of `window` samples (or one second of frames,
+ * whichever ends first, so a very slow device is judged quickly). A window
+ * that runs long steps quality down at once. Stepping back up is careful: the frames must hit
  * the display rate (no dropped frames) for `upAfterMs` in a row, and a step up
  * that soon runs long again counts as a failed probe: the wait for that level
  * doubles, and after two failures the level is never tried again.
@@ -33,9 +34,12 @@ export interface QualityStepper {
   readonly average: number
 }
 
-/** Frames longer than this are pauses (a hidden tab, a debugger), not load. */
-const PAUSE_MS = 250
-const CLAMP_MS = 100
+/** Gaps longer than this are pauses (a debugger, a frozen tab), not load. */
+const PAUSE_MS = 1000
+/** One hitch (a collection, a compile) must not outweigh a window. */
+const CLAMP_MS = 120
+const WINDOW_MS = 1000
+const MIN_SAMPLES = 4
 const LONG = 1.12
 const HEADROOM = 1.08
 
@@ -48,6 +52,7 @@ export function createQualityStepper(o: QualityOptions): QualityStepper {
   let step = Math.min(last, Math.max(0, o.start ?? 0))
   let average = 0
   const samples: number[] = []
+  let windowMs = 0
   let settleUntil = -Infinity
   let headroomSince: number | null = null
   let probe: { level: number; at: number } | null = null
@@ -57,6 +62,7 @@ export function createQualityStepper(o: QualityOptions): QualityStepper {
   const change = (to: number, now: number) => {
     step = to
     samples.length = 0
+    windowMs = 0
     settleUntil = now + settleMs
     headroomSince = null
   }
@@ -71,12 +77,15 @@ export function createQualityStepper(o: QualityOptions): QualityStepper {
     push(frameMs, now) {
       if (!(frameMs > 0) || frameMs > PAUSE_MS) {
         samples.length = 0
+        windowMs = 0
         headroomSince = null
         return step
       }
       if (now < settleUntil) return step
       samples.push(Math.min(CLAMP_MS, frameMs))
-      if (samples.length < size) return step
+      windowMs += frameMs
+      if (samples.length < size && (windowMs < WINDOW_MS || samples.length < MIN_SAMPLES)) return step
+      windowMs = 0
 
       const sorted = samples.slice().sort((a, b) => a - b)
       average = samples.reduce((a, b) => a + b, 0) / samples.length

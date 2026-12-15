@@ -9,7 +9,7 @@ import { reviewDateLabel, reviewsFor, type Review } from '../data/reviews'
 import { ownerApi, problemText } from './api'
 import { useOwnerData } from './data'
 import { Loaded, ScreenHeader } from './Shell'
-import { CarThumb, cx, Notice, Switch } from './ui'
+import { CarThumb, cx, Notice, Switch, WholeWords } from './ui'
 
 export default function Reviews() {
   return (
@@ -29,7 +29,7 @@ export default function Reviews() {
                       <CarThumb carId={car.id} width={56} />
                       <div>
                         <h2 id={`reviews-${car.id}`} className="font-display text-lg font-bold leading-tight">
-                          {car.title}
+                          <WholeWords text={car.title} />
                         </h2>
                         <p className="text-sm text-silver">
                           {list.length - hiddenCount} shown{hiddenCount ? `, ${hiddenCount} hidden` : ''}

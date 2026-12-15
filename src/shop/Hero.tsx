@@ -159,9 +159,11 @@ export function HeroCars({ className = '' }: { className?: string }) {
 function HeroCar({ row, withDates }: { row: FleetRow; withDates: boolean }) {
   const { car, available } = row
   const price = money(row.amount)
-  const label = !available
+  const taken = row.check?.problem === 'DATES_TAKEN'
+  const total = withDates && available
+  const label = taken
     ? `${car.title}, taken on your dates`
-    : withDates
+    : total
       ? `${car.title}, ${price} total for your dates`
       : `${car.title}, ${price} a day`
   return (
@@ -175,20 +177,20 @@ function HeroCar({ row, withDates }: { row: FleetRow; withDates: boolean }) {
           eager
           alt=""
           className={`rounded-[0.5rem] ring-1 ring-white/15 transition-transform duration-200 ease-metal group-hover:-translate-y-0.5 ${
-            available ? '' : 'opacity-55'
+            taken ? 'opacity-55' : ''
           }`}
         />
         <span
           className={`plate plate-white mx-auto -mt-2.5 flex w-[86%] flex-col items-center px-1 pb-[3px] pt-[4px] leading-none [--bw:1.25px] [--inset:2px] [--r:0.35rem] ${
-            available ? '' : 'opacity-80'
+            taken ? 'opacity-80' : ''
           }`}
           aria-hidden="true"
         >
-          {available ? (
+          {!taken ? (
             <>
               <span className="font-display text-[0.8125rem] font-black tabular-nums md:text-[0.95rem]">{price}</span>
               <span className="mt-[1px] text-[0.5625rem] font-bold uppercase tracking-[0.06em] text-sand-ink">
-                {withDates ? 'total' : 'day'}
+                {total ? 'total' : 'day'}
               </span>
             </>
           ) : (

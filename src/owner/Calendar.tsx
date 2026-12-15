@@ -159,6 +159,8 @@ function Planner({ snapshot, requests }: { snapshot: OwnerSnapshot; requests: Bo
 
   const [busy, setBusy] = useState<DaysAction | null>(null)
   const [pricing, setPricing] = useState(false)
+  const barRef = useRef<HTMLElement>(null)
+  const [barHeight, setBarHeight] = useState(0)
   const [priceText, setPriceText] = useState('')
   const [barError, setBarError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -178,6 +180,19 @@ function Planner({ snapshot, requests }: { snapshot: OwnerSnapshot; requests: Bo
   const onScroll = useCallback(() => {
     if (!frame.current) frame.current = requestAnimationFrame(measure)
   }, [measure])
+  // The page keeps room under the legend for the fixed action bar, whatever its height.
+  const barOpen = sel !== null
+  useLayoutEffect(() => {
+    const el = barRef.current
+    if (!barOpen || !el) return
+    const measure = () => setBarHeight(el.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [barOpen])
+
   useLayoutEffect(() => {
     measure()
     window.addEventListener('resize', onScroll)
@@ -499,6 +514,17 @@ function Planner({ snapshot, requests }: { snapshot: OwnerSnapshot; requests: Bo
 
   const peekRow = peek ? rows[peek.row] : null
   const peekDay = peek ? days[peek.col] : null
+  const peekText =
+    peekRow && peekDay ? (
+      <>
+        <span className="font-semibold text-line">
+          {shortName(peekRow.car).model} {peekRow.car.year}, {peekDay.label}
+        </span>
+        {`: ${money(priceOf(peekRow, peekDay.date).cents)}${priceOf(peekRow, peekDay.date).custom ? ' (your price)' : ''}, ${dayStatus(peekRow, peekDay.date)}.`}
+      </>
+    ) : null
+  // On a phone the action bar would cover the line under the grid, so the bar carries it while open.
+  const peekInBar = sel !== null && peekText !== null
 
   return (
     <>
@@ -575,26 +601,20 @@ function Planner({ snapshot, requests }: { snapshot: OwnerSnapshot; requests: Bo
       </div>
 
       <div className="mx-auto max-w-6xl space-y-3 px-4 pt-3">
-        <p className="min-h-[1.5rem] text-sm text-line-dim" aria-hidden={peek ? undefined : true}>
-          {peekRow && peekDay ? (
-            <>
-              <span className="font-semibold text-line">
-                {shortName(peekRow.car).model} {peekRow.car.year}, {peekDay.label}
-              </span>
-              {`: ${money(priceOf(peekRow, peekDay.date).cents)}${priceOf(peekRow, peekDay.date).custom ? ' (your price)' : ''}, ${dayStatus(peekRow, peekDay.date)}.`}
-            </>
-          ) : (
-            'Tap a day to see it here. Long-press a booked day for its request.'
-          )}
-        </p>
+        {peekInBar ? null : (
+          <p className="min-h-[1.5rem] text-sm text-line-dim" aria-hidden={peek ? undefined : true}>
+            {peekText ?? 'Tap a day to see it here. Long-press a booked day for its request.'}
+          </p>
+        )}
         {status ? <Notice tone="ok">{status}</Notice> : null}
         <Legend />
       </div>
 
       {sel && selRow ? (
         <>
-          <div aria-hidden="true" className={pricing ? 'h-64' : 'h-44'} />
+          <div aria-hidden="true" style={{ height: barHeight + 16 }} />
           <section
+            ref={barRef}
             aria-label="Selected days"
             className="fixed inset-x-0 z-20 border-t border-asphalt-600 bg-asphalt-800 shadow-[0_-12px_24px_rgba(0,0,0,0.5)]"
             style={{ bottom: 'calc(61px + env(safe-area-inset-bottom))' }}
@@ -624,6 +644,7 @@ function Planner({ snapshot, requests }: { snapshot: OwnerSnapshot; requests: Bo
                   Clear
                 </Button>
               </div>
+              {peekInBar ? <p className="text-sm text-line-dim">{peekText}</p> : null}
               {pricing ? (
                 <form
                   className="flex items-end gap-2"
@@ -756,10 +777,8 @@ const Row = memo(function Row({ r, row, days, first, last, selected, activeCol }
         <CarThumb carId={row.car.id} width={40} />
         <span className="min-w-0 leading-tight">
           <span className="block truncate font-display text-sm font-bold">{name.model}</span>
-          <span className="block text-xs tabular-nums text-silver">
-            {name.year}
-            {row.settings.paused ? <span className="ml-1 text-sunset">Paused</span> : null}
-          </span>
+          <span className="block text-xs tabular-nums text-silver">{name.year}</span>
+          {row.settings.paused ? <span className="block text-[11px] font-semibold uppercase tracking-wide text-sunset">Paused</span> : null}
         </span>
       </div>
       {cols.map((c) => {

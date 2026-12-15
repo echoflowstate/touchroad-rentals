@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import type { Car } from '../data/fleet'
 import { dealDays } from '../shared/deals'
 import { dayPrice } from '../shared/pricing'
+import { carView } from '../shared/state'
 import type { ISODate, PublicState } from '../shared/types'
 import { useTrip } from '../state/trip'
 import { Button } from '../system/Button'
@@ -23,7 +24,7 @@ import type { RangePick } from './useRangePick'
 /** What each day of a car says: its price, the base price, taken, deal. */
 export function useDayInfo(state: PublicState, car: Car, today: ISODate, maxDate: ISODate) {
   return useMemo(() => {
-    const settings = state.cars[car.id]
+    const settings = carView(state, car.id).state
     const taken = new Set(settings.taken)
     const deals = dealDays(state, car.id, today, maxDate)
     const info = (date: ISODate): DayInfo => ({

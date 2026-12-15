@@ -281,11 +281,17 @@ function easeTo(current: number, goal: number, vel: number, smoothTime: number, 
 }
 
 /**
- * Render one still of the scene at rest into a fresh canvas (the poster). The
- * beam sits at its resting point at its idle strength, exactly where the live
- * scene starts. Returns a PNG data URL.
+ * Render one still of the scene into a fresh canvas. By default the beam sits
+ * at its resting point at its idle strength, exactly where the live scene
+ * starts (that is the poster). `beam` (fractions of the frame) places it
+ * elsewhere for proof stills. Returns a PNG data URL.
  */
-export function renderStill(width: number, height: number, supersample = 1): string {
+export function renderStill(
+  width: number,
+  height: number,
+  supersample = 1,
+  beam: { x: number; y: number; strength: number } = { x: REST.x, y: REST.y, strength: IDLE_STRENGTH },
+): string {
   const canvas = document.createElement('canvas')
   const renderer = makeRenderer(canvas)
   const world = createWorld()
@@ -296,9 +302,9 @@ export function renderStill(width: number, height: number, supersample = 1): str
     world.setSize(width, height, supersample)
     world.setDetail(STEPS[0].detail)
     world.update({
-      beamX: width * REST.x,
-      beamY: height * REST.y,
-      strength: IDLE_STRENGTH,
+      beamX: width * beam.x,
+      beamY: height * beam.y,
+      strength: beam.strength,
       left: 0,
       top: 0,
       width,

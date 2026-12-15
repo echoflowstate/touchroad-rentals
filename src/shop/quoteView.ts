@@ -30,10 +30,10 @@ export function groupDayLines(lines: readonly QuoteDayLine[]): DayGroup[] {
       last.days += 1
       last.amount += line.price
     } else {
-      out.push({ first: line.date, last: line.date, days: 1, price: line.price, custom: line.custom })
+      out.push({ first: line.date, last: line.date, days: 1, price: line.price, custom: line.custom, amount: line.price })
     }
   }
-  return out.map((g) => ({ ...g, amount: g.price * g.days }))
+  return out
 }
 
 /** '4 days × $54'. */

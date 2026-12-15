@@ -115,9 +115,9 @@ vec3 beamLight(vec3 P, vec3 N, out vec3 L, out float r) {
   if (fwd <= 0.0) return vec3(0.0);
   vec2 a = vec2(dot(L, uBeamRight), dot(L, uBeamUp)) / fwd;
   // Like a real low beam: a firm edge on the far side, a long soft spill toward the car.
-  a /= vec2(uBeamSpread.x, uBeamSpread.y * (a.y > 0.0 ? 2.4 : 1.0));
+  a /= vec2(uBeamSpread.x, uBeamSpread.y * (a.y > 0.0 ? 1.8 : 1.0));
   float q = dot(a, a);
-  float profile = exp(-4.0 * q) * 0.58 + exp(-1.1 * q) * 0.30 + exp(-0.25 * q) * 0.12;
+  float profile = exp(-3.0 * q) * 0.58 + exp(-0.9 * q) * 0.30 + exp(-0.22 * q) * 0.12;
   return uBeamColor * (uBeamI * profile * max(dot(N, L), 0.0) / r2);
 }
 
@@ -149,18 +149,17 @@ float sandCover(vec2 rs) {
   float n = vnoise(q * vec2(0.5, 2.2)) * 0.5 + vnoise(q * vec2(1.1, 4.7) + 3.1) * 0.3 + vnoise(q * vec2(2.3, 9.5) + 7.7) * 0.2;
   float reach = clamp(-beyond / (side > 0.0 ? 1.3 : 2.0), 0.0, 1.0);
   float t = 0.28 + reach * 0.6;
-  float tongues = smoothstep(t - 0.06, t + 0.2, n) * (1.0 - reach * 0.45);
-  return max(smoothstep(-0.45, 0.35, beyond), tongues);
+  float tongues = smoothstep(t - 0.2, t + 0.24, n) * (1.0 - reach * 0.5);
+  return max(smoothstep(-0.7, 0.6, beyond + (n - 0.5) * 0.5), tongues);
 }
 
-/** Metres of sand above the road plane. Piles rise gently; low dunes roll further out. */
-float sandHeight(vec2 rs, float cov) {
+/** Metres the sand lifts above the road plane: smooth piles at the edge, low dunes further out. */
+float sandLift(vec2 rs) {
   float beyond = abs(rs.x) - ROAD_EDGE;
   if (beyond < -2.2) return 0.0;
   vec2 q = windSpace(rs);
-  float pile = vnoise(q * vec2(0.35, 1.4) + 11.0);
-  float soft = smoothstep(-1.4, 1.2, beyond + (pile - 0.5) * 1.2);
-  float h = (0.01 + 0.06 * pile) * soft * (0.4 + 0.6 * cov);
+  float pile = vnoise(q * vec2(0.3, 0.9) + 11.0);
+  float h = (0.008 + 0.05 * pile) * smoothstep(-1.6, 2.0, beyond + (pile - 0.5) * 1.4);
   float far = smoothstep(3.0, 40.0, beyond);
   if (far > 0.0) {
     float dunes = vnoise(rs * vec2(0.03, 0.02) + 5.0) * 0.6 + vnoise(rs * vec2(0.09, 0.06) + 9.0) * 0.4;
@@ -186,7 +185,7 @@ void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vFlat = w.xyz;
   vec2 rs = roadSpace(w.xyz);
-  w.y += sandHeight(rs, sandCover(rs));
+  w.y += sandLift(rs);
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `
@@ -245,7 +244,8 @@ void main() {
 
   // Sand first: it shapes the surface (height, normal) for everything else.
   float cov = sandCover(rs);
-  float sandH = sandHeight(rs, cov);
+  // The tongues add a few millimetres per pixel only (shading, never the silhouette).
+  float sandH = sandLift(rs) + cov * 0.004;
   vec3 P = vec3(vFlat.x, sandH, vFlat.z);
   vec3 Ngeo = normalize(cross(dFdx(P), dFdy(P)));
   Ngeo *= sign(Ngeo.y + 1e-6);
@@ -289,7 +289,7 @@ void main() {
     stoneId = id.z;
     tilt = -mr * body * 0.9 * stoneK;
     // A few stones carry a crystal face that flashes back at the lamp.
-    if (uDetail > 1.5 && id.y > 0.86 && lit > 1e-5) {
+    if (uDetail > 1.5 && id.y > 0.93 && lit > 1e-5) {
       vec2 off = (-mr - (hash22(mc + 41.0) - 0.5) * 0.6) / STONE;
       vec2 rad = max(vec2(0.0011), fw * 0.6);
       float pin = exp(-dot(off / rad, off / rad)) * (0.0011 * 0.0011) / (rad.x * rad.y);
@@ -361,22 +361,23 @@ void main() {
   if (cov > 0.0) {
     vec2 q = windSpace(rs);
     float rippleK = (1.0 - smoothstep(0.25, 0.7, foot / 0.085)) * step(0.5, uDetail);
-    rip = cos(q.x / 0.085 * 6.2832 + vnoise(q * vec2(1.5, 4.0)) * 5.0) * rippleK * smoothstep(0.35, 0.9, cov);
+    float warp = vnoise(q * vec2(1.5, 4.0)) * 5.0 + vnoise(q * vec2(0.4, 1.2) + 4.0) * 7.0;
+    rip = cos(q.x / 0.085 * 6.2832 + warp) * rippleK * smoothstep(0.45, 0.95, cov);
     // Sand settles into the gaps between stones before it covers them.
     float settle = smoothstep(stone * 0.55 - 0.05, stone * 0.55 + 0.25, cov);
-    sandAmt = max(settle * smoothstep(0.02, 0.4, cov), smoothstep(0.5, 0.9, cov));
+    sandAmt = max(settle * smoothstep(0.02, 0.35, cov) * 0.8, smoothstep(0.3, 0.92, cov));
     sand *= (0.88 + 0.24 * fbm3(rs * 160.0, foot * 160.0)) * (0.9 + 0.2 * vnoise(rs * 0.4));
   }
 
   // ---------------------------------------------------------------- normal
-  vec2 bump = tilt * (1.0 - sandAmt) * (1.0 - paintCov * 0.6) - WIND * rip * 0.32 * sandAmt;
+  vec2 bump = tilt * (1.0 - sandAmt) * (1.0 - paintCov * 0.6) - WIND * rip * 0.2 * sandAmt;
   vec3 N = normalize(Ngeo + vec3(bump.x, 0.0, -bump.y));
   N = normalize(mix(N, vec3(0.0, 0.55, 0.84), clamp(rpm, 0.0, 1.0) * 0.8));
 
   // ---------------------------------------------------------------- material
   vec3 albedo = mix(asphalt, vec3(0.70, 0.70, 0.67), paintCov);
   albedo = mix(albedo, sand, sandAmt);
-  albedo = mix(albedo, vec3(0.22, 0.22, 0.21), clamp(rpm, 0.0, 1.0));
+  albedo = mix(albedo, mix(vec3(0.16, 0.16, 0.15), vec3(0.03, 0.03, 0.12), clamp(rpmB, 0.0, 1.0)), clamp(rpm, 0.0, 1.0));
   rough = mix(mix(rough, 0.55, paintCov), 0.92, sandAmt);
 
   // ---------------------------------------------------------------- the beam
@@ -389,9 +390,6 @@ void main() {
   // Glass beads in the paint return the beam toward the eye.
   float bead = retroLobe(L, V, 0.032) * 0.85 + retroLobe(L, V, 0.08) * 0.35;
   col += Eflat * paintCov * (1.0 - sandAmt) * bead * (0.65 + 0.7 * fines) * 1.7;
-  // Reflector bodies: the cube-corner face flashes (the flare is the glint pass).
-  vec3 rpmTint = mix(vec3(1.0, 0.96, 0.9), vec3(0.04, 0.05, 1.0), clamp(rpmB, 0.0, 1.0));
-  col += Eflat * rpm * rpmTint * retroLobe(L, V, 0.05) * 2.0;
   // Quartz in the sand glints like the stones.
   float sandGlint = 0.0;
   if (uDetail > 1.5 && sandAmt > 0.3 && lit > 1e-5) {
@@ -508,7 +506,7 @@ void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
   if (r2 > 1.0) discard;
-  float core = exp(-r2 * 90.0);
+  float core = exp(-(c.x * c.x * 45.0 + c.y * c.y * 260.0));
   float halo = exp(-r2 * 12.0) * (1.0 - r2);
   vec3 white = vec3(1.0, 0.95, 0.86);
   vec3 tint = mix(white, vec3(0.05, 0.07, 1.0), vBlue);

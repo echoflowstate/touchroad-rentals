@@ -4,7 +4,7 @@
  * targets, visible focus, quick 150 ms feedback, still under reduced motion.
  * Owner: OWNER.
  */
-import { useId, type ReactNode } from 'react'
+import { Fragment, useId, type ReactNode } from 'react'
 import { getCar, type Car } from '../data/fleet'
 import { CAR_MEDIA } from '../media/manifest'
 import { TIME_ZONE } from '../site.config'
@@ -160,7 +160,7 @@ export function Switch({ checked, onChange, label, onText = 'On', offText = 'Off
         >
           <span
             className={cx(
-              'absolute top-[2px] h-6 w-6 rounded-full bg-line transition-transform duration-150 ease-metal motion-reduce:transition-none',
+              'absolute left-0 top-[2px] h-6 w-6 rounded-full bg-line transition-transform duration-150 ease-metal motion-reduce:transition-none',
               checked ? 'translate-x-[22px]' : 'translate-x-[2px]',
             )}
           />
@@ -284,10 +284,24 @@ export function CarThumb({ carId, width, className }: { carId: CarId; width: num
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* Phone numbers and times                                              */
-/* ------------------------------------------------------------------ */
+/** Text that wraps only between words, so "ST-Line" never splits at its hyphen. */
+export function WholeWords({ text }: { text: string }) {
+  const words = text.split(' ')
+  return (
+    <>
+      {words.map((word, i) => (
+        <Fragment key={i}>
+          {i > 0 ? ' ' : null}
+          <span className="whitespace-nowrap">{word}</span>
+        </Fragment>
+      ))}
+    </>
+  )
+}
 
+/* ------------------------------------------------------------------ */
+/* Times                                                                */
+/* ------------------------------------------------------------------ */
 
 const RECEIVED = new Intl.DateTimeFormat('en-US', {
   timeZone: TIME_ZONE,

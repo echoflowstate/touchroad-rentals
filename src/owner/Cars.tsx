@@ -14,7 +14,7 @@ import { ownerApi, problemText } from './api'
 import { useOwnerData } from './data'
 import { Loaded, ScreenHeader } from './Shell'
 import { Button } from '../system/Button'
-import { CarThumb, centsToField, dollarsToCents, Notice, NumberField, Segmented, Switch } from './ui'
+import { CarThumb, centsToField, dollarsToCents, Notice, NumberField, Segmented, Switch, WholeWords } from './ui'
 
 const DEPOSITS = [...DEPOSIT_AMOUNTS].sort((a, b) => a - b)
 
@@ -101,7 +101,7 @@ function CarForm({ car, saved }: { car: Car; saved: CarSettings }) {
         <CarThumb carId={car.id} width={96} />
         <div className="min-w-0">
           <h2 id={titleId} className="font-display text-lg font-bold leading-tight">
-            {car.title}
+            <WholeWords text={car.title} />
           </h2>
           {saved.paused ? (
             <p className="mt-1 inline-block rounded-plate border-2 border-sunset px-2 py-0.5 font-display text-xs font-bold uppercase tracking-plate">

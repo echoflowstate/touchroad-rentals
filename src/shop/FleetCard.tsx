@@ -19,10 +19,10 @@ import { ratingText } from './words'
 
 const MAX_LEAN = 3
 
-export function FleetCard({ row, priority = false }: { row: FleetRow; priority?: boolean }) {
+export function FleetCard({ row }: { row: FleetRow }) {
   const { car, check, available, deal } = row
-  const q = check?.quote ?? null
-  const discount = available && q ? q.discount : null
+  const q = available && check ? check.quote : null
+  const discount = q ? q.discount : null
   const fine = useMediaQuery(FINE_POINTER)
   const reduced = useReducedMotion()
   const lean = fine && !reduced
@@ -59,7 +59,6 @@ export function FleetCard({ row, priority = false }: { row: FleetRow; priority?:
         kind="card"
         sizes="(min-width: 1280px) 380px, (min-width: 768px) 46vw, 92vw"
         phoneMax={PHONE_CARD_MAX}
-        priority={priority}
         alt=""
         imgClassName={`transition-[opacity,filter] duration-200 ease-metal ${available ? '' : 'opacity-60 grayscale-[35%]'}`}
       >
@@ -93,7 +92,7 @@ export function FleetCard({ row, priority = false }: { row: FleetRow; priority?:
               <span className="normal-case tracking-normal">{ratingText(car)}</span>
             </p>
           </div>
-          {q && available ? (
+          {q ? (
             <PricePlate
               size="sm"
               label="TOTAL"

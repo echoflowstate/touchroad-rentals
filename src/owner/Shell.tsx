@@ -22,6 +22,9 @@ export const TABS: ReadonlyArray<{ to: string; label: string; glyph: GlyphName }
   { to: '/owner/alerts', label: 'Alerts', glyph: 'signal' },
 ]
 
+/** Room the fixed tab bar takes at the bottom, with a little to spare. */
+export const NAV_CLEARANCE = 'calc(80px + env(safe-area-inset-bottom, 0px))'
+
 export function Shell({ onSignOut, signingOut }: { onSignOut: () => void; signingOut: boolean }) {
   const { requests } = useOwnerData()
   const newCount = (requests ?? []).filter((r) => r.status === 'requested').length
@@ -31,6 +34,15 @@ export function Shell({ onSignOut, signingOut }: { onSignOut: () => void; signin
     // A new tab moves focus to the screen, so screen readers start there.
     if (pathname !== firstPath.current) document.getElementById('owner-main')?.focus({ preventScroll: true })
   }, [pathname])
+  useEffect(() => {
+    // Keeps a focused control clear of the fixed tab bar when the page scrolls to it.
+    const root = document.documentElement
+    const before = root.style.scrollPaddingBottom
+    root.style.scrollPaddingBottom = NAV_CLEARANCE
+    return () => {
+      root.style.scrollPaddingBottom = before
+    }
+  }, [])
   return (
     <div className="min-h-[100dvh] bg-asphalt font-sans text-line">
       <a

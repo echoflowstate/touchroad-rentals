@@ -18,6 +18,7 @@ import { Button } from '../system/Button'
 import { Odometer } from '../system/Odometer'
 import { FeePlate, PricePlate } from '../system/signs'
 import { daysWord } from './calendar'
+import { isPriced } from './fleet'
 import { rangeSummary } from './DatesPicker'
 import { groupDates, groupDayLines, groupRate, minus } from './quoteView'
 
@@ -34,9 +35,9 @@ export interface PriceBoxProps {
 
 export function PriceBox({ car, settings, check, anchor, onRequest, onPickDates }: PriceBoxProps) {
   const trip = useTrip()
-  const q = check?.quote ?? null
+  const q = isPriced(check) ? check.quote : null
   const paused = settings.paused
-  const problem = paused ? 'CAR_PAUSED' : (check?.problem ?? null)
+  const problem = paused ? null : (check?.problem ?? null)
   const groups = q ? groupDayLines(q.dayLines) : []
   const several = groups.length > 1
 
@@ -153,19 +154,19 @@ export function PriceBox({ car, settings, check, anchor, onRequest, onPickDates 
       </div>
       <p className="mt-3 text-[0.8125rem] leading-snug text-sand-ink">{siteConfig.copy.paying}</p>
 
-      {problem && !paused && q ? (
-        <p role="status" className="mt-4 text-[0.9375rem] font-semibold text-sunset-ink">
+      {problem ? (
+        <p role="status" className="mt-4 text-[0.9375rem] font-semibold text-sunset-ink" data-testid="problem">
           {RANGE_PROBLEM_TEXT[problem]}
         </p>
       ) : null}
 
-      {paused ? null : q ? (
-        <Button variant="primary" size="lg" full className="mt-5" onClick={onRequest} disabled={!!problem}>
+      {paused ? null : q && !problem ? (
+        <Button variant="primary" size="lg" full className="mt-5" onClick={onRequest}>
           Request these dates
         </Button>
       ) : (
-        <Button variant="primary" size="lg" full className="mt-5" iconEnd="arrow-up" onClick={onPickDates}>
-          Pick your dates
+        <Button variant={check ? 'secondary' : 'primary'} size="lg" full className="mt-5" onClick={onPickDates}>
+          {check ? 'Change dates' : 'Pick your dates'}
         </Button>
       )}
     </div>
@@ -174,7 +175,7 @@ export function PriceBox({ car, settings, check, anchor, onRequest, onPickDates 
 
 /** Phones: the total and the next step, always on screen above the tab bar. */
 export function RequestBar({ settings, check, onRequest, onPickDates }: Omit<PriceBoxProps, 'car' | 'anchor'>) {
-  const q = check?.quote ?? null
+  const q = isPriced(check) ? check.quote : null
   const paused = settings.paused
   const problem = check?.problem ?? null
   return (
@@ -186,14 +187,14 @@ export function RequestBar({ settings, check, onRequest, onPickDates }: Omit<Pri
         <div className="min-w-0">
           {paused ? (
             <p className="text-[0.875rem] font-semibold">{RANGE_PROBLEM_TEXT.CAR_PAUSED}</p>
+          ) : problem ? (
+            <p className="text-[0.875rem] font-semibold leading-snug">{RANGE_PROBLEM_TEXT[problem]}</p>
           ) : q ? (
             <>
               <p className="font-display text-[1.5rem] font-black leading-none">
                 <Odometer cents={q.total} label="Total" />
               </p>
-              <p className="mt-1 truncate text-[0.8125rem] text-silver">
-                {problem ? RANGE_PROBLEM_TEXT[problem] : `${daysWord(q.days)} · booking fee $0`}
-              </p>
+              <p className="mt-1 truncate text-[0.8125rem] text-silver">{`Total for ${daysWord(q.days)}`}</p>
             </>
           ) : (
             <>
@@ -211,7 +212,7 @@ export function RequestBar({ settings, check, onRequest, onPickDates }: Omit<Pri
           </Button>
         ) : (
           <Button variant="primary" size="md" onClick={onPickDates}>
-            {q ? 'Change dates' : 'Pick your dates'}
+            {check ? 'Change dates' : 'Pick your dates'}
           </Button>
         )}
       </div>

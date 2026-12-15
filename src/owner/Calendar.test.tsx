@@ -88,6 +88,17 @@ describe('the planner', () => {
     expect(screen.queryByRole('region', { name: 'Selected days' })).toBeNull()
   })
 
+  it('shows the tapped day in the action bar, where the bar cannot hide it', async () => {
+    const user = userEvent.setup()
+    const held = makeRequest(JO, { carId: CAR, status: 'confirmed', start: '2027-03-05', end: '2027-03-06' })
+    const { cell } = await openPlanner(stateFor(TODAY, (s) => (s.cars[CAR].taken = ['2027-03-05', '2027-03-06'])), [held])
+    expect(screen.getByText(/Tap a day to see it here/)).toBeInTheDocument()
+    await user.click(cell(0, 4))
+    const bar = screen.getByRole('region', { name: 'Selected days' })
+    expect(bar).toHaveTextContent(`Fri, Mar 5: $54, taken by ${held.ref}, confirmed.`)
+    expect(screen.queryByText(/Tap a day to see it here/)).toBeNull()
+  })
+
   it('keeps the selection to one car: a tap on another row starts over', async () => {
     const user = userEvent.setup()
     const { cell } = await openPlanner(stateFor())

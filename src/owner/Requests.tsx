@@ -16,7 +16,7 @@ import { useOwnerData } from './data'
 import { Loaded, ScreenHeader } from './Shell'
 import { Button, ExternalButton } from '../system/Button'
 import { mobileE164 } from '../shared/validate'
-import { CarThumb, cx, FOCUS, Glyph, Notice, timeLabel } from './ui'
+import { CarThumb, cx, FOCUS, Glyph, Notice, timeLabel, WholeWords } from './ui'
 
 export const GROUPS: ReadonlyArray<{ status: RequestStatus; title: string }> = [
   { status: 'requested', title: 'Requested' },
@@ -121,9 +121,15 @@ function RequestCard({ request: r, fresh, onConfirmed }: { request: BookingReque
   const [error, setError] = useState<string | null>(null)
   const sendRef = useRef<HTMLDivElement>(null)
   const askRef = useRef<HTMLParagraphElement>(null)
+  const mobile = mobileE164(r.mobile)
+  const text = textHref(r)
 
   useEffect(() => {
-    if (fresh) sendRef.current?.querySelector('a')?.focus()
+    const box = sendRef.current
+    if (!fresh || !box) return
+    box.querySelector('a')?.focus({ preventScroll: true })
+    // Centred, so the fixed tab bar never hides the send buttons.
+    box.scrollIntoView?.({ block: 'center' })
   }, [fresh])
   useEffect(() => {
     if (ask) askRef.current?.focus()
@@ -182,7 +188,9 @@ function RequestCard({ request: r, fresh, onConfirmed }: { request: BookingReque
       <div className="flex gap-3 px-4 pt-3">
         <CarThumb carId={r.carId} width={88} />
         <div className="min-w-0">
-          <p className="font-display font-bold leading-tight">{carTitle(r.carId)}</p>
+          <p className="font-display font-bold leading-tight">
+            <WholeWords text={carTitle(r.carId)} />
+          </p>
           <p className="mt-1 text-sm text-line-dim">
             {dayLabel(r.start)} to {dayLabel(r.end)}
           </p>

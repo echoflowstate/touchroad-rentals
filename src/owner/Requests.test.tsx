@@ -102,6 +102,18 @@ describe('requests', () => {
     expect(samText.getAttribute('href')?.startsWith('sms:+447700900123?&body=')).toBe(true)
   })
 
+  it('gives no call or text links for a mobile that cannot take a text, and keeps Email customer', async () => {
+    const odd = makeRequest({ ...ALEX, mobile: '12345' }, { status: 'confirmed' })
+    mockApi(signedInRoutes(stateFor(), [odd]))
+    renderOwner()
+    const card = await screen.findByRole('article', { name: odd.ref })
+    expect(within(card).getByText('12345')).toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: `Call ${ALEX.name}` })).toBeNull()
+    expect(within(card).queryByRole('link', { name: `Text ${ALEX.name}` })).toBeNull()
+    expect(within(card).queryByRole('link', { name: /Text customer/ })).toBeNull()
+    expect(within(card).getByRole('link', { name: /Email customer/ })).toBeInTheDocument()
+  })
+
   it('shows the server message plainly when confirm clashes (409)', async () => {
     const user = userEvent.setup()
     const r = makeRequest(ALEX)
